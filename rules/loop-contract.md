@@ -6,30 +6,22 @@ title: Loop Contract
 
 Use a small evidence loop for non-trivial agent work:
 
-1. Observe the current state.
-2. Build a context packet from verified sources.
+1. Observe current state and understand the affected behavior and authority.
+2. Keep the goal, constraints and material evidence in current context; a short
+   response can suffice for settled local work.
 3. When custom code is proposed, apply `workflow-control:Minimal Implementation
-   Gate` after understanding the behavior and before selecting the
-   implementation approach.
-4. Apply `workflow-control:Required Materials` within the common loop; material
-   requirements follow the work, not a selected mode.
-5. When solution decisions are unresolved, draft and challenge the proposal,
-   record each still-open design choice with the comparison required by
-   `Solution Decision Record`, then write and review the solution design.
-6. After solution-design review, assess whether `implementation-design` is
-   required.
-7. When the trigger applies, create and review the implementation-design pack
-   before task slicing.
-8. Derive bounded tasks with validation and rollback from accepted upstream
-   artifacts, and review the task set before implementation.
-9. Implement only the current slice.
-10. Run a behavior-preserving simplify pass for non-trivial code edits.
-11. Review against the packet and plan using `workflow-control:Review Coverage`:
-    complete task scope, all current code/design/project dimensions, checked N/A
-    and explicit evidence gaps; role allocation cannot reduce coverage.
-12. Verify with commands or source evidence.
-13. Persist the useful result in the owning artifact or hand off the remaining
-    work.
+   Gate` after understanding behavior and before choosing the approach.
+4. Use `workflow-control:Required Materials` for proportionate planning. Settle
+   material unresolved choices before dependent implementation; use existing
+   design/task artifacts when coordination or explicit policy requires them.
+5. Implement only the authorized scope. Use `simplify` when requested or when
+   the changed code has complexity worth revisiting.
+6. Review the requested scope using `workflow-control:Review Coverage` and the
+   applicable project baseline. Ordinary review selects investigation depth
+   by risk; formal assignments retain their declared coverage and gates.
+7. Verify the outcome with the smallest credible permitted check and keep
+   useful decisions/evidence at their existing owner. Preserve remaining work
+   and exact next actions when handing off.
 
 If a downstream discovery changes the accepted solution, return to solution
 design and revisit dependent implementation design and tasks. Do not repair a

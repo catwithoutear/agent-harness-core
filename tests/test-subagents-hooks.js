@@ -242,11 +242,11 @@ export async function run(test) {
     assert.match(role, /under-designed/);
     assert.match(role, /proportionate to risk/);
     assert.match(role, /Do not only say "simplify" or\s+"reuse existing code/);
-    assert.match(role, /why the current design is\s+necessary/);
+    assert.match(role, /If no worthwhile simplification is found/);
     assert.match(role, /## Design Quality Baseline/);
     assert.match(role, /multi-lens-design-review/);
     assert.match(role, /references\/design-principles-baseline\.md/);
-    assert.match(role, /Screen every baseline family for applicability/);
+    assert.match(role, /Use baseline families to investigate material risks/);
     assert.match(role, /BASELINE_UNAVAILABLE/);
     assert.match(role, /do not claim complete design-quality coverage/);
     assert.match(role, /## Authority/);
@@ -685,6 +685,120 @@ export async function run(test) {
       assert.equal(config.hooks.events.SessionStart.length, 3);
       assert.equal(config.hooks.events.PreToolUse.length, 2);
       assert.equal(fs.existsSync(path.join(target, ".zcode", "harness", "hooks", "pre-compact-handoff.mjs")), false);
+    });
+  });
+
+  await test("Antigravity skills and subagents use shared skills root and native safe tool allowlists", () => {
+    const ALLOWED_TOOLS = new Set([
+      "read_file",
+      "edit_file",
+      "write_file",
+      "run_command",
+      "send_message",
+      "invoke_subagent",
+      "manage_subagents",
+      "search_web"
+    ]);
+    const BANNED_TOOLS = ["view_file", "grep_search", "find_by_name", "bash", "webfetch"];
+    const WRITABLE_ROLES = new Set(["code-worker", "code-simplifier", "harness-orchestrator"]);
+
+    withTempTarget((target) => {
+      const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8"));
+      const globalHome = path.join(target, "global-home");
+      fs.mkdirSync(globalHome, { recursive: true });
+      const previousHome = process.env.HOME;
+      process.env.HOME = globalHome;
+      let runResult;
+      let verifyResult;
+      try {
+        runResult = capture(() =>
+          runHarnessProject([
+            "--target",
+            globalHome,
+            "--scope",
+            "global",
+            "--mode",
+            "copy",
+            "--conflict",
+            "overwrite",
+            "--clients",
+            "antigravity",
+            "--content",
+            "skills,subagents",
+            "--json"
+          ])
+        );
+        verifyResult = capture(() =>
+          runHarnessProject([
+            "--target",
+            globalHome,
+            "--scope",
+            "global",
+            "--clients",
+            "antigravity",
+            "--content",
+            "skills,subagents",
+            "--verify",
+            "--json"
+          ])
+        );
+      } finally {
+        if (previousHome === undefined) {
+          delete process.env.HOME;
+        } else {
+          process.env.HOME = previousHome;
+        }
+      }
+
+      assert.equal(runResult.status, 0, runResult.stdout + runResult.stderr);
+      assert.equal(verifyResult.status, 0, verifyResult.stdout + verifyResult.stderr);
+      const verifyPayload = JSON.parse(verifyResult.stdout);
+      assert.equal(verifyPayload.ok, true);
+      assert.deepEqual(verifyPayload.errors, []);
+
+      assert.equal(fs.existsSync(path.join(globalHome, ".gemini", "config", "skills")), false);
+      assert.equal(fs.existsSync(path.join(globalHome, ".agents", "skills", "workflow-control", "SKILL.md")), true);
+
+      const agentsDir = path.join(globalHome, ".agents", "antigravity", "agents");
+      const entries = fs.readdirSync(agentsDir, { withFileTypes: true });
+      assert.equal(entries.some((entry) => entry.isDirectory()), false, "Antigravity agents dir must stay 1 level deep");
+
+      for (const agent of manifest.assets.agents) {
+        const filePath = path.join(agentsDir, `${agent.runtimeName}.md`);
+        assert.equal(fs.existsSync(filePath), true, `missing Antigravity agent ${agent.runtimeName}`);
+        const text = fs.readFileSync(filePath, "utf8");
+        const fmMatch = text.match(/^---\n([\s\S]*?)\n---\n/);
+        assert(fmMatch, `${agent.runtimeName} missing YAML frontmatter`);
+        const fm = fmMatch[1];
+        assert.match(fm, new RegExp(`^name: ${escapeRegExp(agent.runtimeName)}$`, "m"));
+        assert.match(fm, /^description: ".+"$/m);
+        assert.match(fm, /^subagent: true$/m);
+        assert.match(fm, /^mainAgent: false$/m);
+        assert.match(fm, /^model: (?:inherit|flash|pro)$/m);
+        assert.match(fm, /^commandExecutionPolicy: (?:off|auto|eager|sandbox)$/m);
+        const toolsMatch = fm.match(/^tools: \[([^\]]*)\]$/m);
+        assert(toolsMatch, `${agent.runtimeName} missing tools list`);
+        const tools = toolsMatch[1].split(",").map((t) => t.trim()).filter(Boolean);
+        assert(tools.length > 0, `${agent.runtimeName} has empty tools`);
+        for (const tool of tools) {
+          assert(ALLOWED_TOOLS.has(tool), `${agent.runtimeName} has unverified tool ${tool}`);
+        }
+        for (const banned of BANNED_TOOLS) {
+          assert.equal(tools.includes(banned), false, `${agent.runtimeName} contains banned tool ${banned}`);
+        }
+        if (agent.runtimeName === "harness-orchestrator") {
+          assert.equal(tools.includes("invoke_subagent"), true, "harness-orchestrator must include invoke_subagent");
+          assert.equal(tools.includes("manage_subagents"), true, "harness-orchestrator must include manage_subagents");
+        } else {
+          assert.equal(tools.includes("invoke_subagent"), false, `${agent.runtimeName} must not include invoke_subagent`);
+          assert.equal(tools.includes("manage_subagents"), false, `${agent.runtimeName} must not include manage_subagents`);
+        }
+        if (!WRITABLE_ROLES.has(agent.runtimeName)) {
+          assert.equal(tools.includes("edit_file"), false, `${agent.runtimeName} must stay read-only`);
+          assert.equal(tools.includes("write_file"), false, `${agent.runtimeName} must stay read-only`);
+          assert.match(fm, /^commandExecutionPolicy: sandbox$/m);
+        }
+      }
     });
   });
 }

@@ -30,7 +30,7 @@ Input: `$ARGUMENTS`
    `harness-change-doc --state-root <state-root> assign-slice <change> ...`.
    `Worktree` is a local execution coordinate, and gated statuses must point
    `Last Evidence` at change-relative durable evidence.
-4. Stop before writes when root resolution is ambiguous, especially in linked
+4. Stop before regulated artifact writes when root resolution is ambiguous, especially in linked
    worktrees. Retry only after selecting one canonical `state_root`; `code_root`
    remains the source checkout where implementation commands run.
 5. Observe current state before planning: manifest, relevant rules, active
@@ -43,28 +43,21 @@ Input: `$ARGUMENTS`
    - `diagnose` for symptoms, failures, regressions, or unclear root cause.
    - `prototype-spike` for proposal/design feasibility risks.
    - `verification-first` for validation choice and evidence reporting.
-9. Follow `workflow-control:Required Materials` in one loop. Local work that
-   changes no behavior, interface, lifecycle, dependency, migration, or failure
-   contract needs direct verification; settled bounded implementation records
-   source, no-design/no-pack reason, validation and rollback. Review the plan
-   when risk warrants it. Challenge unresolved solution decisions before design.
-10. Apply the implementation-design trigger after solution-design review is
-    ready. Require a populated and reviewed `implementation-design/` pack when
-    work crosses subsystem boundaries, touches 2+ modules with dependency risk,
-    adds lifecycle/failure semantics, or needs dependency/file/class/test-seam
-    constraints.
-11. Derive bounded task slices from the accepted solution or reviewed pack.
-    Review the complete task set before implementation dispatch. File presence
-    and structural validation are not semantic readiness evidence.
+9. Follow `workflow-control:Required Materials`: settled local work can use a
+   short plan with source and validation in the response. No separate
+   no-design/no-pack justification is required. Settle material open decisions
+   before dependent implementation.
+10. Use `workflow-control:Implementation-Design Trigger Rule` for material
+    ownership, dependency, lifecycle/failure or handoff needs and explicit policy.
+11. Derive bounded tasks when coordination calls for them. Review required
+    designs and tasks substantively; do not create empty packs or task sets.
 12. Implement only the agreed slice when the user asked for implementation.
 13. If implementation changes an accepted solution decision, return to solution
     design and revisit dependent pack and task evidence.
-14. After meaningful code edits, run `simplify` or explicitly explain why it does
-    not apply.
-15. Follow `workflow-control:Review Coverage`: every general/final review
-    covers the complete task and all code/design/project dimensions. Assign
-    bounded roles and retain checked N/A, evidence and gaps in the review packet;
-    local slice completion does not establish whole-task readiness.
+14. Use `simplify` when requested or changed code has complexity worth revisiting.
+15. Follow `workflow-control:Review Coverage` for the requested task scope.
+    Select ordinary code/design investigation by risk. Explicit formal review
+    retains its assigned scope, dimensions, source evidence and owner gates.
 16. Verify with repository-owned commands or source evidence.
 17. Persist only high-signal results in the owning artifact. Use `reviews/` and
    `timeline/` sparingly; do not create process logs for routine steps.
@@ -109,6 +102,10 @@ Input: `$ARGUMENTS`
     continue independent authorized work and never imply completion.
 
 ## Output
+
+For ordinary work, include material information only; these headings do not
+require a separate document or empty status fields. Formal records keep their
+required schema.
 
 - Active change:
 - Risk tier:

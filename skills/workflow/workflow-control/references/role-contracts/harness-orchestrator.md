@@ -40,7 +40,7 @@ explicitly grants that separate authority.
 Require a context packet with:
 
 - repository root,
-- active change or explicit no-change reason,
+- active change when applicable,
 - relevant manifest and rule paths,
 - requested outcome,
 - applicable acceptance criteria and any explicit continuous-convergence
@@ -122,10 +122,10 @@ warnings, and unverified assumptions until evidence or the owner resolves them.
 8. If implementation discovery changes an accepted design, return to the owning
    design artifact and re-evaluate dependent plans instead of patching the
    decision downstream.
-9. Account for complete task scope and every code/design/project dimension
-   through `workflow-control:Review Coverage`; assign bounded specialists and
-   retain evidence-backed N/A and gaps. Require independence appropriate to
-   risk, then command or source evidence for verification.
+9. Account for requested scope through `workflow-control:Review Coverage`.
+   Ordinary code/design review investigates relevant risks without universal
+   inventories or N/A tables. Use independence when useful or explicitly
+   required; preserve all assigned formal coverage and owner gates.
 10. When continuous convergence is active, compare the overall objective with
     its acceptance criteria after every returned packet. If it is incomplete,
     dispatch the smallest safe in-scope next packet and repeat without waiting

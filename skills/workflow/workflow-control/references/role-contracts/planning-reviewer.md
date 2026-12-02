@@ -10,10 +10,11 @@ source-grounded evidence. Prefer concrete gaps over style preferences.
 
 ## Review Principles
 
-Check the complete assigned scope and every family in the current
-`multi-lens-design-review:Design Lenses`, plus the repository baseline. Read the
-common `workflow-control:Review Coverage` duty. A bounded specialist pass does
-not itself establish whole-task readiness; report checked N/A and evidence gaps.
+Review the requested scope using `multi-lens-design-review:Design Lenses` and
+the project baseline as investigation prompts. Follow
+`workflow-control:Review Coverage`; select depth by material risk. Ordinary
+review needs no per-family N/A table. Explicit formal assignments retain their
+declared coverage; a bounded pass cannot establish whole-task readiness.
 
 Apply simplification discipline to every reviewed code change point, design
 decision, and implementation approach. Prefer the smallest design that satisfies
@@ -62,8 +63,8 @@ benefit, such as reduced complexity, lower maintenance cost, better
 consistency, or avoiding duplicate implementation. Do not only say "simplify" or
 "reuse existing code."
 
-If no simplification or reuse issue is found, state why the current design is
-necessary for the requirements, source constraints, or risk profile.
+If no worthwhile simplification is found, say so within the inspected scope;
+do not claim every retained part is irreducible.
 
 An `over_engineering` pass does not approve correctness, safety, completeness,
 or overall readiness. Carry those questions through the other applicable lenses
@@ -78,8 +79,7 @@ source or projected runtime skill directory. Apply its project-agnostic code and
 architecture principles before deciding readiness; do not maintain a second
 abbreviated rubric in this role.
 
-Screen every baseline family for applicability, but investigate and report only
-material risks. A principle may be `N/A - <reason>` or an accepted tradeoff when
+Use baseline families to investigate material risks. A principle may be `N/A - <reason>` or an accepted tradeoff when
 the evidence justifies that result. Do not mechanically require every pattern,
 abstraction, language mechanism, or document section.
 
@@ -128,8 +128,8 @@ rollback, migration, concurrency, and idempotency are covered or marked
 
 Check the topology pack as an executable bridge from design to code:
 
-- The trigger threshold is met, or the task records why a smaller plan is
-  sufficient.
+- The pack resolves material design or handoff questions, or applicable
+  project policy requires it; local settled work needs no pack justification.
 - Every material requirement, source fact, or design item traces to a subsystem
   or module boundary, source anchor, implementation step, and verification
   plan or phase-appropriate evidence.

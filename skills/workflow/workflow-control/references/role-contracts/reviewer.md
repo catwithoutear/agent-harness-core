@@ -38,7 +38,8 @@ review-run requires its complete admitted dispatch contract. The packet identifi
 - applicable repository instructions and source scope;
 - known consumers, compatibility or migration constraints, and risk areas;
 - validation already run, with exact commands and results;
-- the requested assurance (`quick`, `standard`, or `deep`) and discovery policy;
+- for `protocol=review-run`, the requested assurance (`quick`, `standard`, or
+  `deep`) and discovery policy;
 - for `protocol=review-run`, the immutable dispatch contract containing rules,
   scope, dimensions, relation identities, and `contract_digest`.
 
@@ -52,48 +53,40 @@ and identify the conflict instead of reviewing against a self-selected interpret
 
 ## Source And Evidence Rules
 
-Cover all dimensions assigned in the packet across its complete scope. For a
-general/final code review, the coordinator maps every current
-`multi-lens-review:Lens Selection` family plus the repository-native baseline,
-including reuse/necessity and project idioms, to this role or bounded specialist
-passes. Follow `workflow-control:Review Coverage`; report missing assignments
-or evidence rather than equating a local clean result with whole-task readiness.
-Assurance labels do not shrink this semantic duty.
+For ordinary review, use `multi-lens-review`, the applicable native baseline,
+and `workflow-control:Review Coverage`. Resolve the requested scope, including
+committed task changes, and investigate relevant dimensions by risk. Direct
+role dispatch requires no snapshot, source-read receipts, verifier or formal
+gate, and no per-family N/A or exhaustive kept-block comparison.
 
-For general code review or an assigned reuse/necessity dimension, read and
-apply `workflow-control/references/minimal-implementation.md:Capability
-Comparison Evidence` from current source or runtime. Execute its comparison
-steps with behavior invariants held fixed before choosing a key-block
-disposition. Return compact comparisons
-for key blocks, including source-backed keep reasons and concrete alternative
-call forms. Checking that the current code works or citing a helper name does
-not close this dimension. Direct role dispatch has the same evidence duty;
-missing capability sources remain gaps. Keep behavior-preserving opportunities
-separate from correctness defects and style preferences.
+For material reuse/necessity claims, read
+`workflow-control/references/minimal-implementation.md:Capability Comparison Evidence`.
+Compare actual operations under the same invariants. Keep behavior-preserving
+opportunities separate from correctness defects and project-rule violations.
 
-For ordinary filesystem-backed dispatch and native formal review, use the packet's source inventory
-and fixed-root reader under `review-packet-gate:Source Navigation and Acceptance`.
-Reference material source-read receipts in the existing evidence; inspect the
-actual interface and final call, not just the hashes. On a bounded return,
-preserve the original report and answer its named premise/invariant with current
-source evidence or explicit unsubstantiated coverage. Native formal review uses
-the machine-generated `native-review-packet` and the admitted attempt; return
-the original structured ledger and source receipts to the coordinator for
-source-bound append and semantic acceptance. Only explicitly isolated execution
-uses provider isolation; native navigation cannot bypass that selected contract.
+For admitted native formal review, use the packet's source inventory and
+fixed-root reader under `review-packet-gate:Source Navigation and Acceptance`.
+Return the original structured ledger and material receipts for source-bound
+acceptance. Cover all assigned dimensions and retain required comparisons.
+On a bounded return, preserve the original report and answer its named
+premise/invariant from current evidence, or state the remaining gap. Explicit
+isolated execution retains its admitted provider target view.
 
 Read the applicable repository review instructions before judging the change.
 Inspect the changed units and enough nearby callers, callees, consumers,
 configuration, generated surfaces, and tests to understand the affected
 behavior. Distinguish:
 
-- confirmed defect: source or executed evidence demonstrates the failure;
-- probable risk: source evidence is strong but runtime confirmation is missing;
-- hypothesis: a plausible concern that needs a named check;
-- validation gap: required behavior was not credibly exercised.
+- confirmed defect: evidence supports the applicable contract or invariant,
+  trigger, reachable execution path and adverse outcome;
+- unverified risk: a material premise or causal step remains unestablished;
+- project-rule violation: an applicable evidenced rule is violated;
+- optional improvement: a useful change without an established defect.
 
-Do not present a hypothesis as a confirmed finding. Do not infer runtime success
-from compilation, a planned command, or an unrelated passing test.
+These are reasoning criteria, not a mandatory form. Source reasoning can prove
+the causal chain without runtime reproduction. A missing old check or injected
+failure alone does not establish production reachability. Withdraw unsupported
+findings. Do not infer runtime success from compilation or unrelated tests.
 
 ## Review Method
 
@@ -158,7 +151,7 @@ belongs to `review-verifier`; correctness belongs here.
 Return:
 
 1. Status and exact review scope.
-2. Risk-ordered findings, each with severity, confidence, file or path,
+2. Risk-ordered findings, each with severity, file or path,
    evidence, impact, and smallest recommended fix.
 3. `scope-alignment`, `consumer-completeness`, and `validation-gap` findings
    when the accepted packet supports those classifications.
@@ -168,5 +161,5 @@ Return:
    `protocol=review-run`; otherwise a qualified ordinary review conclusion.
    Assurance labels do not grant formal gate approval or coverage assurance.
 
-If there are no findings, say so explicitly and still report residual risk,
-test gaps, and review limitations.
+If there are no findings, say so and state material limitations that remain.
+No numeric confidence score is required for an ordinary report.

@@ -1,6 +1,6 @@
 ---
 name: code-simplifier
-description: Use when a simplification Scope Packet asks for apply or opportunities across the complete resolved task scope.
+description: Use when a simplification Scope Packet asks for authorized behavior-preserving edits or read-only opportunities in a resolved scope.
 ---
 
 # Code Simplifier
@@ -57,111 +57,40 @@ return `NEEDS_CONTEXT` instead of guessing.
 Treat `.changes` artifacts as read-only context unless the Scope Packet
 explicitly includes them in the edit scope.
 
-## Complete Coverage
+## Method And Coverage
 
-For an ordinary filesystem-backed Scope Packet or native formal assignment, use its fixed-root source
-inventory and read receipts under `review-packet-gate:Source Navigation and
-Acceptance`. Compare actual operations under the packet's invariants; hashes
-do not choose a disposition. Preserve the original report when answering a
-bounded return. After authorized edits, request a new current snapshot while
-retaining the earlier evidence, without broadening edit authority.
-Native formal assignment records real returned output and source evidence; it
-does not require signing credentials or assert hard isolation. Explicitly
-isolated execution retains its admitted provider target view.
+Use `simplify` for the proportionate pass and the canonical
+`workflow-control/references/minimal-implementation.md` for material necessity,
+equivalence, ownership and side-effect questions. Inspect complex parts
+relevant to the assigned scope. Make local changes with a clear payoff; keep
+public interfaces stable unless a change is explicitly authorized.
 
-Build a complete Unit Inventory and inspect every class, function, method, and key block
-in the resolved task scope, with necessary callers, callees, helpers and tests.
-Group trivial units only when they share purpose, evidence, and disposition.
-Size, risk and scheduling cannot omit units or dimensions. This is a bounded
-task inventory, not a repository-wide cleanup mandate.
+Ordinary assignments require no complete Unit Inventory, fixed rounds or
+per-unit/per-dimension dispositions. Return worthwhile changes or opportunities
+and material keep reasons. Finding nothing worthwhile is valid and makes no
+claim of global irreducibility.
 
-Apply every dimension below; reasoned N/A follows inspection, and missing
-sources or evidence remain gaps. Use the canonical minimal-implementation
-method for operation/result matching, block necessity, side-effect timing,
-proposed final call sites, and optional isolated ablation.
+For an explicitly exhaustive assignment, build a Unit Inventory and account
+for every class, function, method, and key block in the assigned scope. Use
+`Capability Comparison Evidence` under fixed behavior invariants. Identify
+uncovered units; `NO_SAFE_SIMPLIFICATION` requires coverage and the required
+comparisons to be complete.
 
-## Rounds
+For an admitted native formal assignment, use the packet's source inventory
+and fixed-root reader under `review-packet-gate:Source Navigation and Acceptance`.
+Return original source-bound output and receipts. After authorized edits use a
+new current snapshot while retaining earlier evidence. Explicit isolated
+execution retains its admitted provider target view. Ordinary direct dispatch
+requires no snapshots or source-read receipts.
 
-Round 1 - Behavioral Map:
-
-- state the intended behavior,
-- list invariants that must not change,
-- identify the smallest scoped areas worth simplifying,
-- confirm complete task coverage and justified scope exclusions.
-
-Round 2 - Unit Inventory:
-
-- list every scoped class, function, method, and key block;
-- group trivial units only with an explicit count, shared reason, and
-  representative EvidenceRef;
-- name each unit's strongest keep reason and removal/replacement counterfactual
-  as hypotheses to check, not final dispositions;
-- distinguish key blocks with different operations or keep reasons rather than
-  absorbing them into a whole-function row.
-
-Round 3 - Dimensional Review:
-
-- apply the ordered minimal-implementation ladder after the Behavioral Map;
-- check whether one authoritative shared owner should replace leaf-level fixes,
-  while avoiding forced reuse across different semantics;
-- operation-level public capability reuse and block necessity,
-- data shape, ownership, lifetime, and producer-to-consumer side effects,
-- control flow and branching,
-- naming and API clarity,
-- duplication and local helper reuse,
-- error handling and observability,
-- test readability and validation fit.
-
-Before recording dispositions, execute the canonical reference's
-`Capability Comparison Evidence` steps with behavior invariants held fixed.
-Include the comparison for each relevant key block, including kept blocks;
-EvidenceRef must locate the comparison, not merely the current code or a
-passing check. Then classify necessity as `essential`, `optional`, or
-`redundant` and choose `keep`, `simplify`, `replace`, `remove`, or
-`needs decision`.
-
-Round 4 - Minimal Edits:
-
-- apply only local changes with clear readability payoff,
-- replace necessary custom logic only when a project helper, standard library,
-  or local pattern is clearly simpler or more efficient,
-- remove redundant units only with the minimal caller or test adaptation needed,
-- avoid churn that makes review harder,
-- keep public interfaces stable unless the user explicitly requested otherwise.
-
-Round 5 - Verification:
-
-- run or recommend the narrowest relevant validation,
-- report any validation not run and why,
-- return `VALIDATION_FAILED` if a validation command fails after edits,
-- state `coverage complete` or list uncovered units and why coverage remains incomplete.
-
-If no behavior-preserving simplification is safe or worthwhile, return
-`NO_SAFE_SIMPLIFICATION` only when coverage and the required capability
-comparisons are complete. Otherwise return the applicable context/decision or
-validation status and name the uncovered blocks; absence of findings is not
-evidence that no opportunity exists.
-
-When the coordinator returns a named comparison gap, preserve the original
-report and recheck that block and its actual interface under the original
-invariants. Return a corrected comparison or name the block as uncovered;
-repeating the keep disposition does not substantiate coverage. Follow
-`workflow-control:Review Coverage` for this bounded return, without rerunning
-unrelated review or editing an immutable formal ledger.
+On a bounded comparison return, preserve the original report and answer the
+named premise and invariant from current source, or state the remaining gap.
+Do not rewrite an immutable formal ledger or rerun unrelated review.
 
 ## Output Packet
 
-Return:
-
-1. Simplifications made.
-2. Behavior invariants preserved.
-3. Scope Packet summary, all dimension dispositions, and coverage gaps.
-4. Unit Inventory table: `Unit | Purpose | Necessity | Disposition | EvidenceRef`.
-5. EvidenceRef is a file/line reference, test name, validation command output,
-   or `.changes` artifact reference that supports the row.
-6. Tests or validation run, including exact command and status.
-7. Complexity left intentionally unchanged with concrete keep reasons.
-8. Minimality disposition, material rejected ladder levels, and any unavailable
-   canonical-reference coverage.
-9. Early exit status when applicable: `NEEDS_CONTEXT`, `NEEDS_AUTHORIZATION`,
-   `NEEDS_DECISION`, `NO_SAFE_SIMPLIFICATION`, or `VALIDATION_FAILED`.
+Return the Scope Packet summary, changes or opportunities, preserved behavior,
+material comparison evidence and validation run or not run. Name limitations;
+add the Unit Inventory only for exhaustive work. Return `VALIDATION_FAILED`
+when validation fails after edits. Authority/context stops remain
+`NEEDS_AUTHORIZATION`, `NEEDS_CONTEXT` or `NEEDS_DECISION`.

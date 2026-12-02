@@ -30,7 +30,10 @@ proof unless that is the whole change surface.
 
 ## Feedback Loop Selection
 
-Prefer the narrowest loop that can falsify the risk:
+Choose among the following by the property to establish; this is not a required
+sequence. Respect task and project restrictions on execution, including
+review-only prohibitions on builds, tests, lint or CI. A prohibited or unneeded
+command is not by itself incomplete review. Prefer the narrowest credible loop:
 
 1. artifact/schema validation for `.changes`, specs, generated docs, or package
    manifests;
@@ -39,7 +42,8 @@ Prefer the narrowest loop that can falsify the risk:
 4. integration or API scenario;
 5. end-to-end or remote/product scenario only when lower-level evidence cannot
    cover the behavior;
-6. source review as partial evidence only when execution is unavailable.
+6. source reasoning when it can establish the specific claim; name any runtime
+   behavior it does not establish.
 
 Do not run tests before the relevant build or generated artifact exists. If a
 pre-existing build or fixture is reused, record that assumption.
@@ -64,8 +68,9 @@ or product gate, label how much it can prove:
 
 Rules:
 
-- Pair status with fidelity, such as `verified (exact)` or `not run
-  (remote-only)`.
+- For structured evidence records, pair status with fidelity, such as
+  `verified (exact)` or `not run (remote-only)`. Ordinary explanations may state
+  the result and material limits in plain language.
 - Do not claim an `approximate` check proves the broader gate.
 - Do not upgrade fidelity because a check passed; fidelity describes coverage
   shape, not outcome.
@@ -78,7 +83,7 @@ Rules:
 
 | Change shape | Minimum credible loop |
 |---|---|
-| `.changes`, skill, rule, or docs only | artifact validator plus static check |
+| `.changes`, skill, rule, or docs only | applicable artifact validation or source consistency check |
 | bug fix or regression | a check that reaches the reported failure pattern; plan to rerun an existing original scenario after the fix |
 | parser/helper behavior | focused unit or command check for the changed behavior |
 | API/CLI contract | contract artifact validation plus focused scenario |
@@ -88,8 +93,8 @@ Rules:
 
 ## Evidence Format
 
-Record validation in `tasks/*.md`, review packets, handoff notes, or release/MR
-text:
+Use an existing authorized task record, report or response. No new document is
+required solely to report validation. Structured records may use this format:
 
 ```text
 Validation:
@@ -106,8 +111,9 @@ record its reason, observable assertion, fidelity, and remaining gap in the
 existing evidence record. A failed command is useful only when its failure
 matches the prediction being tested.
 
-Use status terms precisely. Name the status you mean; do not replace it with a
-softer word:
+When a machine schema or formal evidence record uses these statuses, preserve
+its required vocabulary. In ordinary explanations, use accurate plain language
+without forcing every conclusion into a status label:
 
 | Status | Meaning | Must report | Do not write |
 |---|---|---|---|
@@ -129,9 +135,8 @@ check:
 
 ## Before Reporting
 
-Apply this before reporting a conclusion whose scope includes a fix effect,
-runtime behavior, or a check result. Each item must be answerable from what was
-done and what it proved.
+Use these questions to check material claims about a fix effect, runtime
+behavior or check result. They require no separate checklist report.
 
 ```text
 [ ] Does each conclusion name the range it covers?
@@ -139,7 +144,7 @@ done and what it proved.
 [ ] Does each skipped or blocked check name its reason or blocker?
 [ ] Does each unknown judgment name the method that would confirm it?
 [ ] Is fidelity stated when a local check stands in for a broader gate?
-[ ] Is every status word one of the five above, not a softer substitute?
+[ ] Does any structured evidence record follow its required status schema?
 ```
 
 If an item cannot be answered, report the gap instead of the claim.

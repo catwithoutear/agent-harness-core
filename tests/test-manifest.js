@@ -12,7 +12,7 @@ export async function run(test) {
     const result = validateCurrentManifest(packageRoot);
     assert.deepEqual(result.errors, []);
     assert.equal(result.ok, true);
-    assert.equal(result.summary.clients, 5);
+    assert.equal(result.summary.clients, 6);
     assert.equal(result.summary.commands, 6);
     assert.equal(result.summary.skills, 54);
     assert.equal(result.summary.agents, 11);
@@ -145,6 +145,35 @@ export async function run(test) {
         !skill.clients.includes("zcode") ||
         zcode.targets.project.skills.every((target) => !target.includes(".zcode/skills"))
       )
+    );
+  });
+
+  await test("Antigravity descriptor uses shared .agents skills and dedicated antigravity agents path", () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
+    );
+    const agy = manifest.clients.antigravity;
+    assert(agy, "Antigravity client descriptor missing");
+    assert.deepEqual(agy.targets.project.skills, [".agents/skills/<runtimeName>/"]);
+    assert.deepEqual(agy.targets.global.skills, ["~/.agents/skills/<runtimeName>/"]);
+    assert.deepEqual(agy.targets.project.agents, [".agents/antigravity/agents/<runtimeName>.md"]);
+    assert.deepEqual(agy.targets.global.agents, ["~/.agents/antigravity/agents/<runtimeName>.md"]);
+    assert.deepEqual(agy.targets.global.config, ["~/.gemini/config/"]);
+    assert.equal(agy.capabilities.skills, true);
+    assert.equal(agy.capabilities.subagents, true);
+    assert.deepEqual(agy.capabilities.commands, { project: false, global: false });
+    for (const kind of ["rules", "templates", "agents"]) {
+      for (const asset of manifest.assets[kind]) {
+        assert(asset.clients.includes("antigravity"), `${kind}/${asset.id} misses antigravity binding`);
+      }
+    }
+    for (const skill of manifest.assets.skills) {
+      if (skill.clients.includes("codex")) {
+        assert(skill.clients.includes("antigravity"), `skill/${skill.id} misses antigravity binding`);
+      }
+    }
+    assert(
+      agy.targets.global.skills.every((target) => !target.includes(".gemini/config/skills"))
     );
   });
 

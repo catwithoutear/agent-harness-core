@@ -67,13 +67,12 @@ document substantively required or ready.
   idempotency, or observability are material to the change.
 - Fill `07-constraints.md` before readiness or freeze. Empty sections should be
   marked `N/A` with a short reason, not left blank.
-- For localized work below the trigger threshold, keep a no-design reason in
-  the task plan instead of creating this pack.
+- Local settled work needs no pack or separate justification for its absence.
 - Review the populated pack before deriving task slices. Directory presence,
   generated files, and structural validation do not replace that review.
 - During that review, apply `multi-lens-design-review` and its canonical code and
-  architecture design-principles baseline. Screen all principle families for
-  applicability, but report only material findings and reasoned `N/A` results.
+  architecture design-principles baseline. Use its families as investigation
+  prompts and report material findings; explicit formal coverage still applies.
 
 ## Readiness Gate
 
