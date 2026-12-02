@@ -42,19 +42,25 @@ import { measureCoreSkillPromptSurface } from "../lib/core-skill-prompt-surface.
 // the promotion direction check) and the planner pointer that makes promotion
 // actionable. Both are pointers to the schema and the validator, not copies of
 // their rules.
+// Phase 1 progressive-disclosure splits (review-packet-gate, workflow-control,
+// change-planner, change-workspace-operator) plus Phase 0 policy simplification
+// ratchet the default-loaded and package baselines downward and introduce
+// `maxSingleCoreSkillChars` to cap single-skill prompt bloat.
 // A core skill's prompt surface may grow only when the same change updates the
 // matching baseline and records why. Never round a measurement down to fit a
 // baseline.
 const BASELINES = Object.freeze({
-  alwaysOnCoreSkillDescriptionChars: 5306,
-  defaultLoadedCoreSkillChars: 223876,
-  coreSkillPackageChars: 718037
+  alwaysOnCoreSkillDescriptionChars: 5154,
+  defaultLoadedCoreSkillChars: 169599,
+  coreSkillPackageChars: 693277,
+  maxSingleCoreSkillChars: 11611
 });
 
 const LOAD_CLASSES = Object.freeze({
   alwaysOnCoreSkillDescriptionChars: "always-on core skill descriptions",
   defaultLoadedCoreSkillChars: "default-loaded core SKILL.md files",
-  coreSkillPackageChars: "core skill packages including references"
+  coreSkillPackageChars: "core skill packages including references",
+  maxSingleCoreSkillChars: "largest single default-loaded core SKILL.md"
 });
 
 const BASELINE_HELP =
@@ -71,14 +77,17 @@ export async function run(test) {
   await test("core skill prompt surface check reports growth beyond a baseline", () => {
     const inflated = {
       ...BASELINES,
-      alwaysOnCoreSkillDescriptionChars: BASELINES.alwaysOnCoreSkillDescriptionChars + 1
+      alwaysOnCoreSkillDescriptionChars: BASELINES.alwaysOnCoreSkillDescriptionChars + 1,
+      maxSingleCoreSkillChars: BASELINES.maxSingleCoreSkillChars + 1,
+      maxSingleCoreSkillId: "workflow-control"
     };
     const failures = surfaceFailures(inflated);
-    assert.equal(failures.length, 1);
+    assert.equal(failures.length, 2);
     assert.match(failures[0], /always-on core skill descriptions/);
     assert.match(failures[0], new RegExp(String(inflated.alwaysOnCoreSkillDescriptionChars)));
     assert.match(failures[0], /\+1\)/);
     assert(failures[0].includes("tests/test-core-skill-prompt-surface.js"));
+    assert.match(failures[1], /largest single default-loaded core SKILL\.md \(workflow-control\)/);
   });
 }
 
@@ -87,8 +96,12 @@ function surfaceFailures(measured, baselines = BASELINES) {
   for (const [loadClass, baseline] of Object.entries(baselines)) {
     const value = measured[loadClass];
     if (value > baseline) {
+      const subject =
+        loadClass === "maxSingleCoreSkillChars" && measured.maxSingleCoreSkillId
+          ? `${LOAD_CLASSES[loadClass]} (${measured.maxSingleCoreSkillId})`
+          : LOAD_CLASSES[loadClass];
       failures.push(
-        `${LOAD_CLASSES[loadClass]}: measured ${value} > baseline ${baseline} (+${value - baseline}). ${BASELINE_HELP}`
+        `${subject}: measured ${value} > baseline ${baseline} (+${value - baseline}). ${BASELINE_HELP}`
       );
     }
   }

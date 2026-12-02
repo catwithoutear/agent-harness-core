@@ -36,7 +36,7 @@ skill-only installation path.
 ```bash
 npx @catwithoutear/agent-harness-core harness-project \
   --target /path/to/repo \
-  --clients codex,claude,opencode,omp,zcode \
+  --clients codex,claude,opencode,omp,zcode,antigravity \
   --content rules,templates,skills,subagents,hooks
 ```
 
@@ -104,6 +104,18 @@ existing `hooks.enabled: false` remains false and produces a
 `configured-disabled` warning. Project workspace Hook trust and admission stay
 ZCode-owned; the projector writes declarations but never grants or revokes
 trust.
+
+## Antigravity Projection
+
+Antigravity shares the public `.agents/skills/<runtimeName>/` (project) and
+`~/.agents/skills/<runtimeName>/` (global) roots without creating duplicates
+under `.gemini/config/skills/`. Subagents render to dedicated single-level
+`.agents/antigravity/agents/<runtimeName>.md` (project) or
+`~/.agents/antigravity/agents/<runtimeName>.md` (global) files with
+Antigravity-native front matter (`subagent: true`, `mainAgent: false`,
+`model: inherit`, `commandExecutionPolicy: auto|sandbox`, and mapped native
+`tools:` allowlists) so they do not collide with legacy `~/.agents/agents/*.md`
+profiles. Native commands and hooks are not projected for Antigravity (`false`).
 
 ## Optional Third-Party Skills
 
@@ -263,32 +275,25 @@ writing any global file.
 
 ## Change Workspace Design Packs
 
-Use one workflow loop with material requirements determined by the work:
+Use one workflow loop with materials proportional to the work. Settled local
+changes can use a short plan naming the goal, affected source and validation;
+no separate no-design/no-pack justification or task documents are required.
+For material unresolved solution decisions, use
+`rules/loop-contract.md:Solution Decision Record` and settle the design before
+dependent implementation. A topology pack is useful when it resolves material
+ownership, dependency order, lifecycle/failure or handoff questions, or project
+policy explicitly requires it. Review required designs and tasks substantively.
 
-- For wording, formatting, or similarly local work that changes no behavior,
-  interface, lifecycle, dependency, migration, or failure contract, observe the
-  current source, make the narrow edit, and verify it.
-- For bounded implementation with a settled solution and no implementation-design
-  trigger, record goal, affected source, no-design/no-pack reason, validation,
-  and rollback. Review that plan when its risk warrants review.
-- For unresolved solution decisions, record the comparison required by
-  `rules/loop-contract.md:Solution Decision Record`, then review solution
-  design, assess the implementation-design trigger, review a required pack,
-  and create and review task slices before implementation.
+Review the requested task scope, including committed changes and necessary
+context. Code/design dimension families are investigation prompts; ordinary
+review needs no per-family N/A, complete unit inventory, source receipts or
+formal gate. Explicit formal assignments retain their declared coverage and
+evidence duties. See `workflow-control` and the applicable multi-lens skill.
 
-Every general/final review covers the complete task scope and every current
-code/design dimension family plus the project baseline. Material requirements,
-risk, and role allocation affect investigation depth and independence, not
-scope or dimension inclusion. N/A needs checked evidence; missing evidence
-remains a gap. See `workflow-control` for the authoritative common duty and the
-existing multi-lens skills for the separate code/design dimension lists.
-
-Solution design decides behavior and boundaries. An `implementation-design/`
-pack, when required, maps that accepted solution to code ownership, dependency
-direction, runtime and failure flow, implementation order, and test points.
-File presence or structural validation is not approval. If downstream work
-changes a solution decision, return to solution design and revisit dependent
-pack and task evidence.
+Solution design decides behavior and boundaries. A required pack maps the
+accepted solution to ownership, dependencies, runtime/failure flow and tests.
+File presence or structural validation is not approval. When a solution choice
+changes, return to solution design and revisit dependent evidence.
 
 A legacy proposal workspace must first enter the structured layout through the
 migration command; do not use pack or task-slice writers as an

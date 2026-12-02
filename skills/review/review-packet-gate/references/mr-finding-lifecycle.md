@@ -7,10 +7,12 @@ authorized reply or resolve operation.
 
 ## Classification
 
-Each finding has exactly one current classification:
+After a finding is established for disposition, use one current classification.
+Unverified questions and risks remain qualified notes until evidence supports
+disposition; they do not acquire a mandatory fix merely to fill this record:
 
 - `defect`: behavior, correctness, safety, compatibility, or reliability is
-  wrong or at risk;
+  demonstrably violates an applicable contract or invariant;
 - `project-style`: the finding matches an evidenced project/company direction;
 - `false`: the premise is disproved or does not apply to this code.
 

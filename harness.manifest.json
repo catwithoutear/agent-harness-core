@@ -293,6 +293,49 @@
         },
         "config": true
       }
+    },
+    "antigravity": {
+      "targets": {
+        "project": {
+          "skills": [
+            ".agents/skills/<runtimeName>/"
+          ],
+          "agents": [
+            ".agents/antigravity/agents/<runtimeName>.md"
+          ],
+          "config": [
+            ".agents/"
+          ]
+        },
+        "global": {
+          "skills": [
+            "~/.agents/skills/<runtimeName>/"
+          ],
+          "agents": [
+            "~/.agents/antigravity/agents/<runtimeName>.md"
+          ],
+          "config": [
+            "~/.gemini/config/"
+          ]
+        }
+      },
+      "capabilities": {
+        "skills": true,
+        "subagents": true,
+        "commands": {
+          "project": false,
+          "global": false
+        },
+        "hooks": {
+          "session-bootstrap": false,
+          "active-change-guard": false,
+          "tool-safety-guard": false,
+          "regulated-structure-guard": false,
+          "projection-health-check": false,
+          "pre-compact-handoff": false
+        },
+        "config": true
+      }
     }
   },
   "commands": {
@@ -315,7 +358,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -329,7 +373,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       }
     ],
@@ -442,7 +487,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -464,10 +510,11 @@
           "council escalation"
         ],
         "negativeTriggers": [
-          "single trivial command"
+          "single trivial command",
+          "ordinary review without workflow coordination"
         ],
         "requires": [
-          "active change or explicit no-change reason",
+          "requested outcome and authorization",
           "current repository state"
         ],
         "priority": 90,
@@ -476,7 +523,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -510,7 +558,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -544,7 +593,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -576,7 +626,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -607,7 +658,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -647,7 +699,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -656,28 +709,24 @@
         "audience": "model",
         "source": "skills/workflow/simplify",
         "runtimeName": "simplify",
-        "description": "Use when authorized code changes need a behavior-preserving simplification pass across the current task scope, including uncommitted diffs and task commits, before final verification.",
+        "description": "Use when the user requests simplification or authorized code changes contain complexity worth a behavior-preserving review.",
         "triggers": [
-          "after code edit",
-          "post-implementation cleanup",
-          "simplify changed code",
+          "user-requested simplification",
+          "complexity worth revisiting",
           "code-simplifier",
-          "clarity pass",
-          "deep simplification",
           "unit-by-unit cleanup"
         ],
         "negativeTriggers": [
           "docs-only edit",
           "format-only edit",
           "generated output",
-          "one-line mechanical edit",
-          "review-only request",
-          "externally authored diff without edit permission"
+          "routine edit without requested or worthwhile simplification",
+          "ordinary correctness review without simplification request"
         ],
         "requires": [
-          "task scope packet",
+          "resolved scope and edit authority",
           "behavior invariants",
-          "relevant validation target"
+          "relevant validation target or no-command reason"
         ],
         "priority": 90,
         "clients": [
@@ -685,7 +734,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -723,7 +773,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -755,7 +806,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -776,12 +828,12 @@
         "negativeTriggers": [
           "creating change docs without planning",
           "unresolved design",
-          "implementation after tasks are frozen"
+          "implementation after tasks are frozen",
+          "creating task documents without authorization"
         ],
         "requires": [
-          "active change workspace",
-          "settled design or explicit no-design reason",
-          "validation target"
+          "settled solution or accepted design",
+          "relevant source and validation target"
         ],
         "priority": 85,
         "clients": [
@@ -789,7 +841,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -823,7 +876,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -859,7 +913,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -895,7 +950,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -930,7 +986,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -969,7 +1026,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -999,7 +1057,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1035,7 +1094,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1071,7 +1131,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1109,7 +1170,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1118,16 +1180,16 @@
         "audience": "model",
         "source": "skills/review/review-packet-gate",
         "runtimeName": "review-packet-gate",
-        "description": "Use when preparing or judging review packets, gate decisions, re-review evidence, finding disposition, or readiness of a plan or implementation.",
+        "description": "Use when preparing a formal review packet or readiness gate, running review-run, or tracking MR finding dispositions.",
         "triggers": [
-          "review packet",
-          "gate decision",
-          "re-review",
-          "findings",
-          "READY_WITH_NOTES",
-          "NOT_READY"
+          "formal review packet",
+          "formal readiness gate",
+          "protocol=review-run",
+          "MR finding disposition"
         ],
         "negativeTriggers": [
+          "ordinary code review or re-review without formal gate",
+          "fresh perspective without formal coverage request",
           "casual opinion without evidence"
         ],
         "requires": [
@@ -1140,7 +1202,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1179,7 +1242,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1210,7 +1274,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1241,7 +1306,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1250,7 +1316,7 @@
         "audience": "model",
         "source": "skills/review/multi-lens-review",
         "runtimeName": "multi-lens-review",
-        "description": "Use when reviewing code, a diff, commit, merge request, or current task across complete scope and code dimensions with the mandatory project-native baseline and optional fresh supplemental passes.",
+        "description": "Use when reviewing code, a diff, commit, merge request, or current task against its intended behavior and applicable project rules.",
         "triggers": [
           "code review",
           "review this diff",
@@ -1279,7 +1345,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1308,7 +1375,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1339,7 +1407,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1371,7 +1440,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1403,7 +1473,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1438,7 +1509,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1470,7 +1542,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1502,7 +1575,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1534,7 +1608,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1565,7 +1640,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1606,7 +1682,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1636,7 +1713,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1667,7 +1745,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1698,7 +1777,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1729,7 +1809,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1769,7 +1850,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1799,7 +1881,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1832,7 +1915,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1866,7 +1950,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1897,7 +1982,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1930,7 +2016,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1960,7 +2047,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -1990,7 +2078,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2021,7 +2110,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2053,7 +2143,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2084,7 +2175,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2120,7 +2212,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2152,7 +2245,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2183,7 +2277,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2215,7 +2310,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       }
     ],
@@ -2231,7 +2327,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2245,7 +2342,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2259,7 +2357,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2273,7 +2372,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2287,7 +2387,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2301,7 +2402,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2315,7 +2417,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2329,7 +2432,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2343,7 +2447,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2357,7 +2462,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2365,13 +2471,14 @@
         "kind": "specialist",
         "source": "skills/workflow/workflow-control/references/role-contracts/code-simplifier.md",
         "runtimeName": "code-simplifier",
-        "description": "Use when a simplification Scope Packet asks for apply or opportunities across the complete resolved task scope.",
+        "description": "Use when a simplification Scope Packet asks for authorized behavior-preserving edits or read-only opportunities in a resolved scope.",
         "clients": [
           "codex",
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       }
     ],
@@ -2466,7 +2573,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2480,7 +2588,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2494,7 +2603,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2508,7 +2618,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2522,7 +2633,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2536,7 +2648,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2550,7 +2663,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2564,7 +2678,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2578,7 +2693,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2592,7 +2708,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2606,7 +2723,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       },
       {
@@ -2620,7 +2738,8 @@
           "claude",
           "opencode",
           "omp",
-          "zcode"
+          "zcode",
+          "antigravity"
         ]
       }
     ],

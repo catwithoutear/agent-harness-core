@@ -94,8 +94,8 @@ export async function run(test) {
     for (const required of [
       "references/design-principles-baseline.md",
       "single canonical baseline",
-      "applicability screen",
-      "reasoned `N/A`",
+      "investigation prompts",
+      "per-family N/A",
       "design_quality"
     ]) {
       assert.match(skill, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
@@ -153,7 +153,7 @@ export async function run(test) {
     }
 
     assert.match(implementationDesign, /canonical code and\s+architecture design-principles baseline/);
-    assert.match(implementationDesign, /report only material findings and reasoned `N\/A` results/);
+    assert.match(implementationDesign, /report material findings; explicit formal coverage still applies/);
   });
 
   await test("design review reports missing requirement intake before solution design", () => {
@@ -308,18 +308,32 @@ export async function run(test) {
 
   await test("review packet gate documents the sole structured review-run protocol", () => {
     const text = fs.readFileSync(path.join(packageRoot, "skills", "review", "review-packet-gate", "SKILL.md"), "utf8");
+    const protocolDoc = fs.readFileSync(
+      path.join(packageRoot, "skills", "review", "review-packet-gate", "references", "review-run-protocol.md"),
+      "utf8"
+    );
+    const sourceNavDoc = fs.readFileSync(
+      path.join(packageRoot, "skills", "review", "review-packet-gate", "references", "source-navigation.md"),
+      "utf8"
+    );
+    const combinedProtocol = `${text}\n${protocolDoc}\n${sourceNavDoc}`;
+
+    assert.match(text, /## Review-Run Protocol/);
+    assert.match(text, /protocol=review-run/);
+    assert.match(text, /fail closed/);
+    assert.match(text, /references\/review-run-protocol\.md/);
+    assert.match(text, /references\/source-navigation\.md/);
+
     for (const required of [
-      "## Review-Run Protocol",
-      "protocol=review-run",
       "dispatch contract",
-      "### Target Identity",
+      "## Target Identity",
       "review-target",
-      "### Execution Selection",
-      "### Dispatch And Return",
+      "## Execution Selection",
+      "## Dispatch And Return",
       "execution_profile=native",
       "native-review-packet",
       "native_observation_mapping",
-      "### Relation Ledger",
+      "## Relation Ledger",
       "canonical JSON",
       "init-review-run",
       "RULE_SOURCE_GAP",
@@ -336,7 +350,7 @@ export async function run(test) {
       "review-target-digest.mjs",
       "fail closed"
     ]) {
-      assert.match(text, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `review packet gate missing ${required}`);
+      assert.match(combinedProtocol, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `review packet gate missing ${required}`);
     }
     const protocolStart = text.indexOf("## Review-Run Protocol");
     assert(protocolStart >= 0, "review packet gate missing the Review-Run Protocol section");
@@ -344,6 +358,11 @@ export async function run(test) {
       text.slice(protocolStart),
       /references\/review-run-routing\.md/,
       "review packet gate Review-Run Protocol must point at references/review-run-routing.md"
+    );
+    assert.match(
+      text.slice(protocolStart),
+      /references\/review-run-protocol\.md/,
+      "review packet gate Review-Run Protocol must point at references/review-run-protocol.md"
     );
     const routing = fs.readFileSync(
       path.join(packageRoot, "skills", "review", "review-packet-gate", "references", "review-run-routing.md"),
@@ -354,18 +373,16 @@ export async function run(test) {
       /authoritative\s+lifecycle is `review-packet-gate:Review-Run Protocol`/,
       "routing reference must state which lifecycle is authoritative"
     );
-    assert.doesNotMatch(text, /review-run-v2|\bV1\b|\bV2\b|Expected Coverage Packet|PacketDigest/);
+    assert.doesNotMatch(combinedProtocol, /review-run-v2|\bV1\b|\bV2\b|Expected Coverage Packet|PacketDigest/);
   });
 
   await test("multi-lens review supports a fresh independent code-only pass", () => {
-    const text = fs.readFileSync(path.join(packageRoot, "skills", "review", "multi-lens-review", "SKILL.md"), "utf8");
-    assert.match(text, /### Independent Code-Only Pass/);
-    assert.match(text, /only the code target[\s\S]*general review rules/i);
-    assert.match(text, /no prior turns/i);
+    const text = fs.readFileSync(path.join(packageRoot, "skills/review/multi-lens-review/SKILL.md"), "utf8").replace(/\s+/g, " ");
     assert.match(text, /fork_turns=none/);
-    assert.match(text, /Read only code and assess design,[\s\S]*structure, logic,[\s\S]*semantics/i);
-    assert.match(text, /Do not read or reference pre-written requirements,[\s\S]*implementation-designs,[\s\S]*reviews/i);
-    assert.match(text, /not a new role, protocol, or gate/i);
+    assert.match(text, /Do not supply expected findings, suspected bugs or a desired fix/);
+    assert.match(text, /optional code-only pass may omit pre-written plans and prior findings/);
+    assert.match(text, /synthesize it with intent-aware review/);
+    assert.match(text, /does not prove strong isolation/);
   });
 
   await test("ordinary code review uses the unified multi-lens procedure", () => {
@@ -390,15 +407,15 @@ export async function run(test) {
       assert(entry.negativeTriggers.includes(negative), `multi-lens-review missing scoped negative trigger: ${negative}`);
     }
 
-    assert.match(normalize(multiLens), /one normal code-review procedure/i);
-    assert.match(normalize(multiLens), /mandatory project-native baseline/i);
-    assert.match(normalize(multiLens), /plan or report without implementation is not a code target/i);
+    assert.match(normalize(multiLens), /ordinary code review and re-review/);
+    assert.match(normalize(multiLens), /project-native baseline/);
     assert.match(normalize(multiLens), /workflow-control:Review Coverage/);
-    assert.match(normalize(multiLens), /review-packet-gate:Packet/);
-    assert.match(normalize(workflow), /multi-lens-review.*one normal code-review procedure/i);
-    assert.match(normalize(gate), /multi-lens-review.*one normal code-review procedure/i);
-    assert.match(normalize(command), /multi-lens-review.*ordinary code, commit, diff, merge request, or complete task/i);
+    for (const text of [workflow, gate, command]) assert.match(text, /multi-lens-review/);
     assert.match(normalize(command), /grill-diff.*interactive hunk review/i);
+    assert.match(normalize(multiLens), /without mandatory snapshots/);
+    assert.match(normalize(multiLens), /no numeric confidence score is required/);
+    assert.match(normalize(gate), /only when explicitly requested or required/);
+    assert(!manifest.assets.skills.find((a) => a.id === "review-packet-gate").triggers.includes("findings"));
   });
 
   await test("MR finding lifecycle separates disposition, state, and knowledge promotion", () => {
@@ -495,17 +512,28 @@ export async function run(test) {
 
   await test("authorization and specialist stops preserve task scope", () => {
     const read = (file) => fs.readFileSync(path.join(packageRoot, file), "utf8").replace(/\s+/g, " ");
+    const constitutionRaw = fs.readFileSync(path.join(packageRoot, "templates", "user-global", "AGENTS.md"), "utf8");
     const constitution = read("templates/user-global/AGENTS.md");
-    assert.match(constitution, /Existing authorization covering the target, scope, and side effects remains valid/);
-    assert.match(constitution, /Preserve stricter operation-specific confirmation requirements/);
-    assert.match(constitution, /Never interpret silence, a timeout, or a suggested answer as approval/);
+    assert.match(constitution, /Do not repeatedly request permission already granted/);
+    assert.match(constitution, /Respect explicit review-only, plan-only, budget, approval, and stop boundaries/);
+    assert.match(constitution, /Silence is not approval/);
     assert.doesNotMatch(constitution, /By default, read the whole target file/);
+    assert.doesNotMatch(constitution, /\bELI5\b/);
+    assert.equal(constitutionRaw.startsWith("---\n"), false, "AGENTS.md template must not have YAML frontmatter");
+    assert(Buffer.byteLength(constitutionRaw, "utf8") <= 8192, "AGENTS.md template should remain compact");
+    assert.match(constitution, /1-based line numbers/);
+    assert.match(constitution, /not measured/);
+    assert.match(constitution, /ownership paths/);
+    assert.match(constitution, /2 consecutive times/);
+    assert.match(constitution, /Any claim of "verified" must attach the exact command run/);
     const simplify = read("skills/workflow/simplify/SKILL.md");
-    assert.match(simplify, /Choose edit mode from current authorization/);
+    assert.match(simplify, /within current authorization/);
     assert.doesNotMatch(simplify, /if you did not just make/);
     const review = read("skills/review/review-packet-gate/SKILL.md");
+    const reviewProtocol = read("skills/review/review-packet-gate/references/review-run-protocol.md");
     assert.match(review, /Never silently downgrade a required formal gate/);
-    assert.match(review, /Phase A receives only the machine-built neutral packet/);
+    assert.match(review, /references\/review-run-protocol\.md/);
+    assert.match(reviewProtocol, /Phase A receives only the machine-built neutral packet/);
     const clarify = read("skills/workflow/clarify/SKILL.md");
     assert.match(clarify, /少量彼此独立且必要的问题可以一次提出/);
     assert.match(clarify, /未收到回答、超时或预选项均不构成答案或审批/);
@@ -616,13 +644,19 @@ export async function run(test) {
     const manifestJson = JSON.parse(fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8"));
     const byId = Object.fromEntries(manifestJson.assets.skills.map((skill) => [skill.id, skill]));
     assert(byId["change-planner"].triggers.includes("design to tasks"));
-    assert(byId["change-planner"].requires.includes("active change workspace"));
+    assert(byId["change-planner"].requires.includes("settled solution or accepted design"));
     assert(byId["change-planner"].negativeTriggers.includes("unresolved design"));
   });
 
   await test("acceptance evidence has one guidance owner and a consistent template", () => {
     const planner = fs
       .readFileSync(path.join(packageRoot, "skills", "change", "change-planner", "SKILL.md"), "utf8")
+      .replace(/\s+/g, " ");
+    const plannerRef = fs
+      .readFileSync(
+        path.join(packageRoot, "skills", "change", "change-planner", "references", "slice-template-and-acceptance.md"),
+        "utf8"
+      )
       .replace(/\s+/g, " ");
     const review = fs
       .readFileSync(path.join(packageRoot, "skills", "review", "review-packet-gate", "SKILL.md"), "utf8")
@@ -637,6 +671,9 @@ export async function run(test) {
     assert(template.includes("`<ACC-id> <accepted behavior>`"), "capability template must embed the ACC id");
     assert.match(template, /^#### Scenario: ACC-001 /m);
     assert.match(template, /^- Evidence: /m);
+
+    assert(planner.includes("references/slice-template-and-acceptance.md"), "change-planner must point at acceptance reference");
+    assert(planner.includes("templates/changes/specs/capability-template.md"), "change-planner must point at capability template");
 
     for (const required of [
       "templates/changes/specs/capability-template.md",
@@ -654,7 +691,7 @@ export async function run(test) {
       "must exist from the repository root",
       "does not prove the evidence demonstrates the behavior"
     ]) {
-      assert(planner.includes(required), `change-planner missing acceptance detail: ${required}`);
+      assert(plannerRef.includes(required), `change-planner reference missing acceptance detail: ${required}`);
     }
 
     assert.match(review, /change-planner:Acceptance Evidence/, "review must point at the acceptance owner");
@@ -664,7 +701,7 @@ export async function run(test) {
       "review-packet-gate must not restate the acceptance check list"
     );
     assert.doesNotMatch(
-      planner,
+      `${planner}\n${plannerRef}`,
       /and one `#### Scenario/,
       "planner must not imply exactly one acceptance scenario per requirement"
     );
@@ -680,50 +717,47 @@ export async function run(test) {
     );
     const technicalDoc = fs.readFileSync(path.join(packageRoot, "skills", "knowledge", "technical-doc-refinement", "SKILL.md"), "utf8");
     const workspace = fs.readFileSync(path.join(packageRoot, "skills", "change", "change-workspace-operator", "SKILL.md"), "utf8");
+    const workspaceDetails = fs.readFileSync(
+      path.join(packageRoot, "skills", "change", "change-workspace-operator", "references", "workspace-details.md"),
+      "utf8"
+    );
     const workflowCommand = fs.readFileSync(path.join(packageRoot, "commands", "harness", "workflow.md"), "utf8");
     const planCommand = fs.readFileSync(path.join(packageRoot, "commands", "harness", "plan.md"), "utf8");
     const loopRule = fs.readFileSync(path.join(packageRoot, "rules", "loop-contract.md"), "utf8");
 
     for (const [name, text] of [
+      ["workflow-control", workflowControl],
       ["change-planner", planner],
-      ["change-workspace-operator", workspace],
       ["workflow command", workflowCommand],
       ["plan command", planCommand],
       ["loop contract", loopRule]
     ]) {
-      assert.match(
-        text,
-        /solution-design review[\s\S]*implementation-design[\s\S]*task set/i,
-        `${name} does not preserve solution-design review -> implementation-design -> task-set order`
-      );
-      assert.match(text, /return to\s+solution\s+design/i, `${name} does not return changed solutions to design`);
+      assert.match(text, /\b(?:settled|local)\b/i, `${name} missing settled-local path`);
+      assert.match(text, /validation|verify/i, `${name} missing validation expectation`);
     }
-
-    assert.match(workflowControl, /rules\/loop-contract\.md/);
-    assert.match(workflowControl, /## Required Materials[\s\S]*## Review Coverage/);
-    assert.doesNotMatch(workflowControl, /Fast path:|Compact path:|Design path:/);
-    assert.match(workflowControl, /does not\s+change behavior, interfaces, lifecycle, dependencies, migration, or failure\s+contracts/);
-    assert.match(workflowControl, /Review that lightweight plan when the risk warrants it/);
-    assert.match(planner, /File\s+presence is not readiness evidence/);
-    assert.match(
-      planner,
-      /Use `plan-only` for compact work[\s\S]*does not require a separate solution-design\s+artifact or review/
-    );
-    assert.match(
-      planner,
-      /Use `plan-only` for compact work[\s\S]*lightweight plan records\s+validation and rollback/
-    );
-    assert.match(
-      planCommand,
-      /`plan-only`[\s\S]*A separate solution-design artifact and review are unnecessary/
-    );
+    assert.match(workflowControl, /No separate[\s\S]*no-design\/no-pack justification/);
+    assert.match(workflowControl, /follow explicit project artifact and approval requirements/);
+    assert.match(workflowControl, /Settle\s+upstream decisions before slicing dependent work/);
     for (const text of [planner, planCommand]) {
-      assert.match(
-        text,
-        /plan-only[\s\S]*Do not\s+create formal task slices or require a\s+task-set review/i
-      );
+      assert.match(text, /plan-only[\s\S]*Do not\s+create formal task slices or require a\s+task-set review/i);
       assert.match(text, /plan-only[\s\S]*risk warrants review/i);
     }
+    for (const [name, text] of [
+      ["loop contract", loopRule],
+      ["workflow command", workflowCommand],
+      ["workflow-control", workflowControl],
+      ["change-planner", planner],
+      ["plan command", planCommand]
+    ]) {
+      assert.match(
+        text,
+        /return to\s+solution\s+design|return to its owning\s+design artifact/i,
+        `${name} does not return changed solutions to solution design`
+      );
+    }
+    assert.match(workspace, /return to solution design when a decision changes/);
+    assert.match(workspaceDetails, /return to\s+solution design/i);
+    assert.match(workspaceDetails, /solution-design review is ready[\s\S]*implementation-design\s+trigger[\s\S]*task slices/i);
 
     for (const text of [refiner, refinerContract, technicalDoc]) {
       assert.match(text, /validation intent/i);
@@ -748,93 +782,16 @@ export async function run(test) {
   });
 
   await test("template and user guidance preserve lightweight workflow paths", () => {
-    const template = fs.readFileSync(
-      path.join(packageRoot, "templates", "changes", "implementation-design", "README.md"),
-      "utf8"
-    );
-    const readme = fs.readFileSync(path.join(packageRoot, "README.md"), "utf8");
-    const readmeCn = fs.readFileSync(path.join(packageRoot, "README_CN.md"), "utf8");
-    const normalizedTemplate = template.replace(/\s+/g, " ");
-    const normalizedReadme = readme.replace(/\s+/g, " ");
-    const normalizedReadmeCn = readmeCn.replace(/\s+/g, " ");
-    const workflowSection = normalizedReadme.match(
-      /## Change Workspace Design Packs (.*?) A legacy proposal workspace/
-    )?.[1];
-    const workflowSectionCn = normalizedReadmeCn.match(
-      /## Change Workspace Design Packs (.*?) legacy proposal workspace/
-    )?.[1];
-    assert(workflowSection, "missing English workflow guidance section");
-    assert(workflowSectionCn, "missing Chinese workflow guidance section");
-
-    for (const required of [
-      "settled, reviewed solution design",
-      "return to solution design",
-      "Review the populated pack before deriving task slices",
-      "structural validation do not replace that review"
-    ]) {
-      assert.match(normalizedTemplate, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    }
-    assert.doesNotMatch(template, /gate[_ -]reference/i);
-    assert.doesNotMatch(template, /required.*digest/i);
-
-    for (const required of [
-      "Use one workflow loop",
-      "complete task scope",
-      "every current code/design dimension family",
-      "Solution design decides behavior and boundaries",
-      "File presence or structural validation is not approval",
-      "Review the populated pack before deriving task slices"
-    ]) {
-      assert.match(normalizedReadme, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    }
-    assert.match(
-      workflowSection,
-      /For wording.*changes no behavior, interface, lifecycle, dependency, migration, or failure contract/
-    );
-    assert.match(
-      workflowSection,
-      /For bounded implementation.*settled solution.*no implementation-design trigger.*Review that plan when its risk warrants review/
-    );
-    assert.match(
-      workflowSection,
-      /For unresolved solution decisions.*record the comparison required by .*Solution Decision Record.*review solution design.*assess the implementation-design trigger.*review a required pack.*create and review task slices/
-    );
-    assert.doesNotMatch(
-      workflowSection,
-      /challenge the proposal/i,
-      "README.md must point at the solution decision rule instead of repeating the old proposal-to-design flow"
-    );
-    for (const required of [
-      "使用一个工作循环",
-      "完整任务范围",
-      "全部代码/设计维度",
-      "Solution design 决定行为和边界",
-      "文件存在或结构校验通过都不等于获得批准",
-      "完成 pack 后先审阅，再推导 task slices"
-    ]) {
-      assert.match(normalizedReadmeCn, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    }
-    assert.match(
-      workflowSectionCn,
-      /措辞、格式.*不改变行为、接口、生命周期、依赖、迁移或失败契约/
-    );
-    assert.match(
-      workflowSectionCn,
-      /方案已明确.*不触发 implementation-design.*风险需要时审阅/
-    );
-    assert.match(
-      workflowSectionCn,
-      /方案决策尚未明确.*Solution Decision Record.*审阅 solution design.*判断 implementation-design 触发条件.*需要 pack 时先审阅.*创建和审阅 task slices/
-    );
-    assert.doesNotMatch(
-      workflowSectionCn,
-      /挑战 proposal/,
-      "README_CN.md must point at the solution decision rule instead of repeating the old proposal-to-design flow"
-    );
-
-    for (const text of [normalizedTemplate, workflowSection, workflowSectionCn]) {
-      assert.doesNotMatch(text, /gate[_ -]reference|artifact_sha256|decision_id|PacketDigest/i);
-    }
+    const read = (p) => fs.readFileSync(path.join(packageRoot, p), "utf8").replace(/\s+/g, " ");
+    const en = read("README.md"), cn = read("README_CN.md");
+    assert.match(en, /no separate no-design\/no-pack justification or task documents/);
+    assert.match(en, /ordinary review needs no per-family N\/A/);
+    assert.match(cn, /无需另写不需要 design\/pack 的理由或任务文档/);
+    assert.match(cn, /普通审阅不要求逐维度 N\/A/);
+    const pack = read("templates/changes/implementation-design/README.md");
+    assert.match(pack, /Local settled work needs no pack/);
+    assert.match(pack, /Review the populated pack before deriving task slices/);
+    assert.match(pack, /explicit formal coverage still applies/);
   });
 
   await test("change evidence skills integrate with the control loop", () => {
@@ -935,7 +892,7 @@ export async function run(test) {
     const loopRule = fs
       .readFileSync(path.join(packageRoot, "rules", "loop-contract.md"), "utf8")
       .replace(/\s+/g, " ");
-    assert.match(loopRule, /before selecting the implementation approach/);
+    assert.match(loopRule, /before choosing the approach/);
 
     const ladder = [
       "No implementation",
@@ -971,12 +928,12 @@ export async function run(test) {
       "utf8"
     );
     for (const required of [
-      "## Minimality Decision",
+      "## Pass",
       "workflow-control",
       "references/minimal-implementation.md",
-      "ordered minimal-implementation ladder",
-      "coverage gap",
-      "Minimality disposition"
+      "custom machinery",
+      "validation limits",
+      "material keep claim"
     ]) {
       assert.match(simplify, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     }
@@ -998,9 +955,9 @@ export async function run(test) {
 
     for (const required of [
       "references/minimality-behavior-evaluation.md",
-      "fair isolated A/B contract",
-      "instrument self-check",
-      "real live agent"
+      "lightweight consistency evidence",
+      "not a measured reduction",
+      "Do not create an evaluation framework"
     ]) {
       assert.match(workflowControl, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     }
@@ -1029,37 +986,41 @@ export async function run(test) {
 
   await test("core skills include behavior-calibrating examples", () => {
     const expected = [
-      ["entry", "ask-harness", "## Example Routes"],
-      ["workflow", "workflow-control", "## Example Materials"],
-      ["workflow", "stacked-branch-workflow", "## Output Templates"],
-      ["workflow", "workflow-packaging-auditor", "## Candidate Qualification Rules"],
-      ["workflow", "grill-me", "## Example Question"],
-      ["workflow", "grill-with-docs", "## Decision Record"],
-      ["workflow", "simplify", "## Example Pass"],
-      ["change", "change-workspace-operator", "## Example Flows"],
-      ["change", "change-planner", "## Example Task Slice"],
-      ["change", "architecture-scout", "## Example Scout"],
-      ["change", "diagnose", "## Example Diagnosis"],
-      ["change", "prototype-spike", "## Example Spike Loop"],
-      ["change", "verification-first", "## Example Validation Record"],
-      ["knowledge", "memory-context-contract", "## Examples"],
-      ["knowledge", "design-doc-refiner", "## Mini Example"],
-      ["knowledge", "design-code-explainer", "## Example Mapping"],
-      ["knowledge", "technical-doc-refinement", "## Example Edit"],
-      ["review", "review-packet-gate", "## Minimal Example"],
-      ["review", "grill-diff", "## Example Chunk"],
-      ["review", "skill-judge", "## Example Finding"],
-      ["review", "multi-lens-design-review", "## Example Gate"],
-      ["review", "multi-lens-review", "## Example Synthesis"],
-      ["review", "skill-authoring-governance", "## Example Edits"],
-      ["review", "subagent-projection-review", "## Example Finding"],
-      ["review", "subagent-judge", "## Anti-Patterns"],
-      ["operations", "handoff-checkpoint", "## Good vs Bad"],
-      ["operations", "skill-cleaner", "## Analyzer Notes"]
+      ["entry", "ask-harness", "## Example Routes", "SKILL.md"],
+      ["workflow", "workflow-control", "## Example Materials", "references/packet-templates.md"],
+      ["workflow", "stacked-branch-workflow", "## Output Templates", "SKILL.md"],
+      ["workflow", "workflow-packaging-auditor", "## Candidate Qualification Rules", "SKILL.md"],
+      ["workflow", "grill-me", "## Example Question", "SKILL.md"],
+      ["workflow", "grill-with-docs", "## Decision Record", "SKILL.md"],
+      ["workflow", "simplify", "## Example Pass", "SKILL.md"],
+      ["change", "change-workspace-operator", "## Example Flows", "references/workspace-details.md"],
+      ["change", "change-planner", "## Example Task Slice", "references/slice-template-and-acceptance.md"],
+      ["change", "architecture-scout", "## Example Scout", "SKILL.md"],
+      ["change", "diagnose", "## Example Diagnosis", "SKILL.md"],
+      ["change", "prototype-spike", "## Example Spike Loop", "SKILL.md"],
+      ["change", "verification-first", "## Example Validation Record", "SKILL.md"],
+      ["knowledge", "memory-context-contract", "## Examples", "SKILL.md"],
+      ["knowledge", "design-doc-refiner", "## Mini Example", "SKILL.md"],
+      ["knowledge", "design-code-explainer", "## Example Mapping", "SKILL.md"],
+      ["knowledge", "technical-doc-refinement", "## Example Edit", "SKILL.md"],
+      ["review", "review-packet-gate", "## Minimal Example", "SKILL.md"],
+      ["review", "grill-diff", "## Example Chunk", "SKILL.md"],
+      ["review", "skill-judge", "## Example Finding", "SKILL.md"],
+      ["review", "multi-lens-design-review", "## Example Gate", "SKILL.md"],
+      ["review", "multi-lens-review", "## Example Synthesis", "SKILL.md"],
+      ["review", "skill-authoring-governance", "## Example Edits", "SKILL.md"],
+      ["review", "subagent-projection-review", "## Example Finding", "SKILL.md"],
+      ["review", "subagent-judge", "## Anti-Patterns", "SKILL.md"],
+      ["operations", "handoff-checkpoint", "## Good vs Bad", "SKILL.md"],
+      ["operations", "skill-cleaner", "## Analyzer Notes", "SKILL.md"]
     ];
-    for (const [category, skill, heading] of expected) {
-      const text = fs.readFileSync(path.join(packageRoot, "skills", category, skill, "SKILL.md"), "utf8");
-      assert.match(text, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${skill} missing ${heading}`);
+    for (const [category, skill, heading, relativeFile] of expected) {
+      const text = fs.readFileSync(path.join(packageRoot, "skills", category, skill, relativeFile), "utf8");
+      assert.match(text, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${skill}/${relativeFile} missing ${heading}`);
+      if (relativeFile !== "SKILL.md") {
+        const entryText = fs.readFileSync(path.join(packageRoot, "skills", category, skill, "SKILL.md"), "utf8");
+        assert(entryText.includes(relativeFile), `${skill}/SKILL.md must point at ${relativeFile}`);
+      }
     }
   });
 
@@ -1225,20 +1186,20 @@ export async function run(test) {
     assert.doesNotMatch(grillWithDocs, /\bADR\b/);
 
     const simplify = fs.readFileSync(path.join(packageRoot, "skills", "workflow", "simplify", "SKILL.md"), "utf8").replace(/\s+/g, " ");
-    assert.match(simplify, /after modifying code/i);
+    assert.match(simplify, /complexity worth revisiting/i);
     assert.match(simplify, /code-simplifier/);
-    assert.match(simplify, /review-only/);
+    assert.match(simplify, /review-only/i);
     assert.match(simplify, /externally authored/);
 
     const codeSimplifier = fs.readFileSync(path.join(packageRoot, ROLE_CONTRACTS_DIR, "code-simplifier.md"), "utf8");
-    assert.match(codeSimplifier, /Round 1/);
+    assert.doesNotMatch(codeSimplifier, /Round 1/);
     assert.match(codeSimplifier, /Unit Inventory/);
     assert.match(codeSimplifier, /behavior-preserving simplification changes/);
 
     const workflowControl = fs.readFileSync(path.join(packageRoot, "skills", "workflow", "workflow-control", "SKILL.md"), "utf8");
     const loopContract = fs.readFileSync(path.join(packageRoot, "rules", "loop-contract.md"), "utf8");
     assert.match(workflowControl, /simplify pass/);
-    assert.match(loopContract, /non-trivial code edits/);
+    assert.match(loopContract, /complexity worth revisiting/);
 
     const technicalDoc = fs.readFileSync(path.join(packageRoot, "skills", "knowledge", "technical-doc-refinement", "SKILL.md"), "utf8");
     assert.match(technicalDoc, /anti-AI writing pass/);
@@ -1264,21 +1225,23 @@ export async function run(test) {
     assert(byId["grill-with-docs"].triggers.includes("poke holes in planning artifact"));
     assert(byId["grill-with-docs"].triggers.includes("devil's advocate planning artifact"));
     assert(byId["grill-with-docs"].triggers.includes("challenge selected approach before implementation"));
-    assert(byId.simplify.negativeTriggers.includes("review-only request"));
-    assert(byId.simplify.negativeTriggers.includes("externally authored diff without edit permission"));
+    assert(byId.simplify.negativeTriggers.includes("ordinary correctness review without simplification request"));
+    assert(byId.simplify.negativeTriggers.includes("routine edit without requested or worthwhile simplification"));
   });
 
   await test("review duties retain complete semantic coverage across entry points", () => {
     const read = (relative) => fs.readFileSync(path.join(packageRoot, relative), "utf8");
     const workflow = read("skills/workflow/workflow-control/SKILL.md");
+    const workflowFormal = read("skills/workflow/workflow-control/references/formal-coverage-acceptance.md");
     const code = read("skills/review/multi-lens-review/SKILL.md");
     const design = read("skills/review/multi-lens-design-review/SKILL.md");
-    assert.match(workflow, /multi-lens-review:Lens Selection/);
-    assert.match(workflow, /multi-lens-design-review:Design Lenses/);
-    assert.match(workflow, /false activation/);
+    assert.match(workflow, /dimensions are investigation prompts/);
+    assert.match(workflow, /multi-lens-design-review/);
+    assert.match(workflow, /references\/formal-coverage-acceptance\.md/);
+    assert.match(workflowFormal, /false activation/);
     assert.match(workflow, /runtime verifies declared identities/);
     assert.match(code, /operation-level public capability reuse and block necessity/);
-    for (const boundary of ["first durable or externally visible state change", "including unchanged shared frameworks", "when that protection becomes active", "name any untraced boundary"]) {
+    for (const boundary of ["externally visible state changes", "material failure exits", "owner of cleanup or retry state", "relevant unchanged frameworks"]) {
       assert(code.replace(/\s+/g, " ").includes(boundary), `stateful review execution missing ${boundary}`);
     }
     assert.match(code, /project idioms/);
@@ -1310,17 +1273,11 @@ export async function run(test) {
     for (const fact of ["Block and purpose", "Capability checked", "Alternative and keep reason", "Safety and disposition"]) {
       assert(reference.includes(fact), `comparison owner missing ${fact}`);
     }
-    for (const boundary of ["per-operation options and failure behavior", "pre-read type check", "observable side effect", "temporary lifetime", "No exhaustive table or new artifact"]) {
+    for (const boundary of ["actual interface", "original input and full result combination", "failure propagation", "temporary lifetime", "no per-block record"]) {
       assert(reference.includes(boundary), `comparison owner missing ${boundary}`);
     }
-    for (const step of ["steps in order before choosing", "fixed behavior constraints", "rejects that candidate, not every simplification", "why the questioned operations are needed"]) {
-      assert(reference.includes(step), `comparison procedure missing ${step}`);
-    }
-    for (const step of ["selection guidance", "original input and the full required result combination", "actual overloads", "index is not proof of absence", "retaining every required destination", "closest competing public capability", "authorized final signatures", "required result form"]) {
-      assert(reference.includes(step), `capability discovery execution missing ${step}`);
-    }
+    assert(reference.includes("Explicitly exhaustive or formal coverage assignments"));
     for (const relative of [
-      "skills/review/multi-lens-review/SKILL.md",
       "skills/workflow/simplify/SKILL.md",
       "skills/workflow/workflow-control/SKILL.md",
       "skills/review/review-packet-gate/SKILL.md",
@@ -1328,36 +1285,36 @@ export async function run(test) {
       "skills/workflow/workflow-control/references/role-contracts/code-simplifier.md",
       "skills/workflow/workflow-control/references/role-contracts/review-verifier.md"
     ]) {
-      const text = read(relative);
-      assert(text.includes("Capability Comparison Evidence"), `${relative} does not require the canonical comparison`);
-      assert(!text.includes("### Capability Comparison Evidence"), `${relative} duplicates the comparison owner`);
+      assert(read(relative).includes("Capability Comparison Evidence"), relative);
+      assert(!read(relative).includes("### Capability Comparison Evidence"), relative);
     }
     const workflow = read("skills/workflow/workflow-control/SKILL.md");
-    assert(workflow.includes("Do not infer a missed inspection merely from a missing record"));
-    assert(workflow.includes("Reject blanket"));
-    assert(workflow.includes("source check or bounded follow-up"));
-    assert(workflow.includes("comparison targets the retained operations under the same behavior constraints"));
-    assert(workflow.includes("mismatched comparisons as unsubstantiated coverage"));
-    assert(workflow.includes("The coordinator does not rewrite reviewer-owned outcomes"));
+    const workflowFormal = read("skills/workflow/workflow-control/references/formal-coverage-acceptance.md");
+    assert(workflow.includes("references/formal-coverage-acceptance.md"), "workflow-control must point at formal coverage reference");
+    assert(workflowFormal.includes("Do not infer a missed inspection merely from a missing record"));
+    assert(workflowFormal.includes("Reject blanket"));
+    assert(workflowFormal.includes("source check or bounded follow-up"));
+    assert(workflowFormal.includes("comparison targets the retained operations under the same behavior constraints"));
+    assert(workflowFormal.includes("mismatched comparisons as unsubstantiated coverage"));
+    assert(workflowFormal.includes("The coordinator does not rewrite reviewer-owned outcomes"));
     for (const step of ["explicit unresolved coverage", "no findings does not resolve the named gap", "current source", "actual strongest factual keep premise", "within its declared scope"]) {
-      assert(workflow.includes(step), `comparison acceptance execution missing ${step}`);
+      assert(workflowFormal.includes(step), `comparison acceptance execution missing ${step}`);
     }
     const packet = read("skills/review/review-packet-gate/SKILL.md");
-    assert(packet.includes("it does not read their targets or prove their semantic adequacy"));
-    assert(packet.includes("not a new gate or parallel report"));
-    assert(packet.includes("Do not disclose expected comparisons"));
-    assert(packet.includes("coordinator-rejected comparison against different behavior does not support `covered`"));
-    assert(packet.includes("before `append-attempt` seals the reviewer ledger"));
-    assert(packet.includes("do not edit it or append an overlapping successful retry"));
+    const packetProtocol = read("skills/review/review-packet-gate/references/review-run-protocol.md");
+    assert(packet.includes("references/review-run-protocol.md"), "review-packet-gate must point at review-run-protocol.md");
+    assert(packetProtocol.includes("it does not read their targets or prove their semantic adequacy"));
+    assert(packetProtocol.includes("not a new gate or parallel report"));
+    assert(packetProtocol.includes("Do not disclose expected comparisons"));
+    assert(packetProtocol.includes("coordinator-rejected comparison against different behavior does not support `covered`"));
+    assert(packetProtocol.includes("before `append-attempt` seals the reviewer ledger"));
+    assert(packetProtocol.includes("do not edit it or append an overlapping successful retry"));
     const simplifier = read("skills/workflow/workflow-control/references/role-contracts/code-simplifier.md");
-    assert(simplifier.includes("only when coverage and the required capability comparisons are complete"));
-    assert(simplifier.includes("as hypotheses to check, not final dispositions"));
-    assert(simplifier.indexOf("Then classify necessity") > simplifier.indexOf("Round 3 - Dimensional Review"));
+    assert(simplifier.includes("explicitly exhaustive assignment"));
+    assert(simplifier.includes("Ordinary direct dispatch requires no snapshots or source-read receipts"));
     const reviewer = read("skills/workflow/workflow-control/references/role-contracts/reviewer.md");
-    assert(reviewer.includes("Direct role dispatch has the same evidence duty"));
-    for (const relative of ["skills/workflow/simplify/SKILL.md", "skills/review/multi-lens-review/SKILL.md", "skills/workflow/workflow-control/references/role-contracts/code-simplifier.md", "skills/workflow/workflow-control/references/role-contracts/reviewer.md"]) {
-      assert(read(relative).includes("behavior invariants held fixed"), `${relative} omits the comparison's execution constraint`);
-    }
+    assert(reviewer.includes("Direct role dispatch requires no snapshot"));
+    assert(reviewer.includes("Cover all assigned dimensions"));
     const evaluation = read("skills/workflow/workflow-control/references/minimality-behavior-evaluation.md");
     assert(evaluation.includes("coordinator acceptance separately from reviewer discovery"));
     assert(evaluation.includes("an earlier tested fix that the owner later withdrew"));
@@ -1381,76 +1338,18 @@ export async function run(test) {
 
   await test("simplification review resolves task scope before inspecting code", () => {
     const simplify = fs.readFileSync(path.join(packageRoot, "skills", "workflow", "simplify", "SKILL.md"), "utf8").replace(/\s+/g, " ");
-    for (const required of [
-      "Scope Packet",
-      "git diff --cached",
-      "git log <base>..HEAD",
-      "git diff <base>..HEAD",
-      "merge-base",
-      "MR target",
-      "upstream tracking branch",
-      "repository default branch",
-      "candidate bases",
-      "included commits",
-      "edit_authorized",
-      "requested_mode=apply",
-      "requested_mode=opportunities",
-      "behavior_invariants",
-      "validation_target",
-      "Pass the Scope Packet to `code-simplifier`",
-      "active `.changes/<task>/`",
-      "complete Unit Inventory",
-      "every class, function, method, and key block",
-      "record reasoned N/A only after checking applicability",
-      "operation-level public capability reuse and block necessity",
-      "Do not treat an empty current diff as an empty review"
-    ]) {
-      assert.match(simplify, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    for (const required of ["Scope Packet", "MR target", "candidate bases", "task commits", "edit_authorized", "requested_mode=apply", "requested_mode=opportunities", "behavior_invariants", "validation_target", "an empty current diff"]) {
+      assert(simplify.includes(required), required);
     }
-
-    const codeSimplifier = fs.readFileSync(path.join(packageRoot, ROLE_CONTRACTS_DIR, "code-simplifier.md"), "utf8");
-    for (const required of [
-      "Scope Packet",
-      "edit_authorized=true",
-      "requested_mode",
-      "requested_mode=apply",
-      "requested_mode=opportunities",
-      "behavior_invariants",
-      "validation_target",
-      "NEEDS_AUTHORIZATION",
-      "NEEDS_DECISION",
-      "NO_SAFE_SIMPLIFICATION",
-      "VALIDATION_FAILED",
-      "opportunities-only",
-      "Do not stage, commit, push, publish",
-      "external systems",
-      "active `.changes/<task>/`",
-      "Unit Inventory",
-      "every class, function, method, and key block",
-      "trivial units",
-      "essential",
-      "optional",
-      "redundant",
-      "keep",
-      "simplify",
-      "replace",
-      "remove",
-      "coverage complete",
-      "EvidenceRef is",
-      "references/minimal-implementation.md",
-      "ordered minimal-implementation ladder",
-      "authoritative shared owner",
-      "Minimality disposition",
-      "reviewer",
-      "grill-diff"
-    ]) {
-      assert.match(codeSimplifier, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    const codeSimplifier = fs.readFileSync(path.join(packageRoot, ROLE_CONTRACTS_DIR, "code-simplifier.md"), "utf8").replace(/\s+/g, " ");
+    for (const required of ["edit_authorized=true", "requested_mode=apply", "requested_mode=opportunities", "NEEDS_AUTHORIZATION", "NEEDS_DECISION", "VALIDATION_FAILED", "Do not stage, commit, push, publish", "external systems", "behavior_invariants", "validation_target"]) {
+      assert(codeSimplifier.includes(required), required);
     }
-
     for (const text of [simplify, codeSimplifier]) {
-      assert.doesNotMatch(text, /## Coverage Mode|for deep mode|for standard mode|effective logic diff lines|Use a deep pass only when/);
-      assert.match(text, /complete.*(?:task scope|resolved scope)/s);
-      assert.match(text, /requested_mode=opportunities/);
+      assert.match(text, /Ordinary.*require.*no complete Unit Inventory/);
+      assert.match(text, /explicitly.*(?:exhaustive|unit-by-unit)/);
+      assert.match(text, /every class, function, method, and key block/);
+      assert.match(text, /NO_SAFE_SIMPLIFICATION/);
     }
 
     const grillDiff = fs.readFileSync(path.join(packageRoot, "skills", "review", "grill-diff", "SKILL.md"), "utf8");
@@ -1477,8 +1376,8 @@ export async function run(test) {
 
     const manifestJson = JSON.parse(fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8"));
     const byId = Object.fromEntries(manifestJson.assets.skills.map((skill) => [skill.id, skill]));
-    assert(byId.simplify.triggers.includes("deep simplification"));
-    assert(byId.simplify.requires.includes("task scope packet"));
+    assert(byId.simplify.triggers.includes("user-requested simplification"));
+    assert(byId.simplify.requires.includes("resolved scope and edit authority"));
     assert(byId["grill-diff"].requires.includes("task scope packet"));
     assert(byId["grill-diff"].triggers.includes("step through task commit range"));
     assert(!byId["grill-diff"].triggers.includes("review task commit range"));
@@ -1505,64 +1404,16 @@ export async function run(test) {
   await test("loop contract is single-sourced and preserves the reconciled behaviors", () => {
     const loopRule = fs.readFileSync(path.join(packageRoot, "rules", "loop-contract.md"), "utf8");
     const loopRuleText = loopRule.replace(/\s+/g, " ");
-    const numbered = [...loopRule.matchAll(/^(\d+)\. /gm)].map((match) => Number(match[1]));
-    assert.deepEqual(
-      numbered,
-      Array.from({ length: 13 }, (_, index) => index + 1),
-      "rules/loop-contract.md must keep exactly 13 numbered loop steps"
-    );
-
-    // Positive parity: the canonical rule must still carry every agreed loop
-    // step and the return-to-design behavior.
+    // Preserve behavior rather than a fixed number of workflow steps.
     const expectedLoopSignatures = [
-      ["observe the current state", /observe the current state/i],
-      ["build a context packet from verified sources", /context packet from verified sources/i],
-      [
-        "apply the Minimal Implementation Gate before choosing an implementation approach",
-        /minimal implementation gate[\s\S]*?before selecting the implementation approach/i
-      ],
-      [
-        "keep material requirements with the work, not a selected mode",
-        /required materials[\s\S]*?material requirements follow the work, not a selected mode/i
-      ],
-      [
-        "challenge the proposal before writing and reviewing the solution design",
-        /draft and challenge the proposal[\s\S]*?write and review the solution design/i
-      ],
-      [
-        "assess the implementation-design trigger after solution-design review",
-        /after solution-design review, assess whether `implementation-design` is required/i
-      ],
-      [
-        "create and review the implementation-design pack before task slicing",
-        /create and review the implementation-design pack[\s\S]*?before task slicing/i
-      ],
-      [
-        "derive bounded tasks with validation and rollback and review the task set",
-        /bounded tasks with validation and rollback[\s\S]*?review the task set/i
-      ],
-      ["implement only the current slice", /implement only the current slice/i],
-      [
-        "run a behavior-preserving simplify pass for non-trivial code edits",
-        /behavior-preserving simplify pass for non-trivial code edits/i
-      ],
-      [
-        "review against the packet and plan with Review Coverage",
-        /review against the packet and plan using `workflow-control:review coverage`/i
-      ],
-      ["verify with commands or source evidence", /verify with commands or source evidence/i],
-      [
-        "persist the useful result in the owning artifact or hand off",
-        /persist the useful result in the owning artifact or hand off the remaining work/i
-      ],
-      [
-        "return to solution design when a downstream discovery changes the accepted solution",
-        /return to solution design/i
-      ],
-      [
-        "do not repair a changed design inside a downstream artifact",
-        /do not repair a changed design inside a downstream artifact\./i
-      ]
+      ["observe and understand", /Observe current state and understand the affected behavior/i],
+      ["keep context proportionate", /a short response can suffice for settled local work/i],
+      ["understand before implementation selection", /Minimal Implementation Gate[\s\S]*before choosing the approach/i],
+      ["respect authorized scope", /Implement only the authorized scope/i],
+      ["review scope and formal boundaries", /Ordinary review selects investigation depth by risk/i],
+      ["verify and preserve useful state", /smallest credible permitted check/i],
+      ["return changed decisions to design", /return to solution design/i],
+      ["avoid changing design downstream", /Do not repair a changed design inside a downstream artifact/i]
     ];
     for (const [behavior, pattern] of expectedLoopSignatures) {
       assert.match(loopRuleText, pattern, `loop contract lost the behavior: ${behavior}`);

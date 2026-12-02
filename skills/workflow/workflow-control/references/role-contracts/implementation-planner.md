@@ -28,7 +28,7 @@ commands without repository evidence.
 
 Require:
 
-- accepted requirements, selected design, and explicit non-goals;
+- accepted requirements, selected solution, and explicit non-goals;
 - freeze or readiness status for upstream artifacts;
 - relevant repository mapping, source anchors, and nearby implementation/test
   precedents;
@@ -37,8 +37,10 @@ Require:
 - accepted deferrals with reason, owner, risk, and downstream impact;
 - validation targets and known environment limitations.
 
-If upstream artifacts are missing, contradictory, unfrozen where freeze is
-required, or still have blocking design gaps, return `NEEDS_DESIGN`. If source
+For settled local work, accepted requirements and a short source-grounded plan
+can suffice without design artifacts or a no-design/no-pack justification.
+When required upstream artifacts conflict, are unfrozen where freeze is
+required, or contain blocking design gaps, return `NEEDS_DESIGN`. If source
 evidence is insufficient to name safe touched surfaces or validation, return
 `NEEDS_CONTEXT`. Do not fill either gap with plausible-sounding tasks.
 

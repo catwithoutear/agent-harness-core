@@ -19,29 +19,29 @@ Input: `$ARGUMENTS`
    - `multi-lens-design-review` for requirements, proposal, design, specs, or
      implementation-design.
    - `grill-diff` for interactive hunk review.
-   - `review-packet-gate` for readiness packets, re-review, and formal
+   - `review-packet-gate` for formal readiness packets, MR finding disposition, and formal
      implementation gates.
    - `skill-judge` for skills, `subagent-judge` for subagent prompts, and
      `review-verifier` for independent structured review coverage comparison.
-2. Follow the current owners: `workflow-control:Review Coverage` for complete
-   scope and gaps, `multi-lens-review` for the normal code procedure and ten
-   dimensions, and `review-packet-gate` for packet, findings, re-review, and
-   formal gates. A normal reviewer remains intent-aware and read-only. Selecting
-   a skill or assigning roles cannot shrink coverage; a focused question cannot
-   approve the whole task.
-3. Verify claims against current files, diffs, commands, or artifacts.
-   For ordinary filesystem code targets and native formal review, execute the source navigation and
-   acceptance actions owned by `review-packet-gate:Source Navigation and
-   Acceptance` before first dispatch and coverage acceptance. Keep them in the
-   existing packet; preserve formal target-view isolation when that applies.
+2. Follow `workflow-control:Review Coverage` for scope and material gaps.
+   Use code/design dimensions as investigation prompts, and select depth by
+   risk. Ordinary review requires no per-family N/A or coverage table. A
+   focused question cannot approve the whole task.
+3. Verify claims against current source or executed evidence using
+   `multi-lens-review:Finding Judgment`. Ordinary review and re-review require
+   no snapshots, source-read receipts, coverage verifier or formal gate.
+   For admitted native formal review, follow
+   `review-packet-gate:Source Navigation and Acceptance`; preserve isolated
+   target-view requirements when that profile is explicitly selected.
 4. Lead with findings ordered by severity. Avoid summary-first review output.
 5. Separate blockers, should-fix items, notes, and residual risk.
 6. If evidence conflicts at high risk, recommend council handling through
    `workflow-control`; do not convert council into majority voting.
-7. Record review results in `reviews/` only for formal gates, council,
-   re-review, or freeze decisions.
-8. Route every structured review through the single `protocol=review-run`
-   contract. Assurance labels are not route selectors. Validate the target,
+7. Use the response or an existing authorized record. Create durable review
+   records only when requested or required by the selected formal workflow.
+8. Select the single `protocol=review-run` contract only when explicitly
+   requested or required by project policy. A structured report, ordinary
+   re-review or fresh perspective alone does not select it. Assurance labels are not route selectors. Validate the target,
    immutable dispatch contract, risk facts, and request identity before
    dispatching either reviewer or verifier; malformed input is `NOT_READY`.
    A request such as "delegate a subagent for formal deep review" (including
@@ -51,7 +51,8 @@ Input: `$ARGUMENTS`
    all owner gates. Select `isolated` only for explicitly requested strong
    isolation with an integrated provider; do not ask for conformance/signing
    credentials for native execution or silently downgrade an isolated request.
-9. Give the reviewer the sealed dispatch contract. Give verifier Phase A only
+9. For admitted `protocol=review-run`, give the reviewer the sealed dispatch
+   contract. Give verifier Phase A only
    the closed-schema neutral packet emitted by `review-run.mjs phase-a-packet`;
    it must not contain expected rules, relations, dispatch, reviewer ledger,
    findings or prior conclusions. Only after both lanes seal and the discovery
@@ -68,6 +69,10 @@ Input: `$ARGUMENTS`
 
 ## Output
 
+For ordinary work, include material information only; these headings do not
+require a separate document or empty status fields. Formal records keep their
+required schema.
+
 - Findings:
 - Gate decision (formal review-run) or qualified conclusion (ordinary review):
 - Evidence checked:
@@ -75,8 +80,7 @@ Input: `$ARGUMENTS`
 - Residual risk:
 - Suggested artifact update:
 
-If there are no findings, say that clearly and name remaining test or evidence
-gaps.
+If there are no findings, say so and name material limitations that remain.
 
 ## Review-Run Contract
 

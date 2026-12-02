@@ -30,11 +30,10 @@ before selecting detailed lenses. Use it as the single canonical baseline for
 code and architecture quality. Do not replace it with a shorter remembered list
 or copy its detailed rubric into another skill or role.
 
-Perform an applicability screen across the baseline's code and architecture
-families, then investigate and report only the principles material to the
-target. Preserve reasoned `N/A` decisions and accepted tradeoffs when their
-omission would otherwise make readiness ambiguous. The applicability screen does
-not require printing every principle; it does require checking every family.
+Use the baseline families as investigation prompts. Investigate the principles
+material to the target and record tradeoffs or limitations affecting the
+conclusion. Ordinary design review needs no per-family N/A or coverage table.
+Explicit formal assignments retain their declared coverage and evidence duties.
 
 ## Protocol
 
@@ -45,8 +44,8 @@ not require printing every principle; it does require checking every family.
    evidence, and owner assumptions.
 4. For code or architecture design, apply the design-principles baseline and
    identify the material principle families before choosing detailed lenses.
-5. Check every Design Lenses family and project baseline across the complete
-   task scope. Deepen investigation according to artifact semantics and risk.
+5. Use Design Lenses and the project baseline to investigate material risks
+   across the requested scope. Preserve explicit formal coverage requirements.
 6. Dispatch independent passes only for separable design risks.
 7. Synthesize one readiness report with blockers, should-fix notes, accepted
    deferrals, validation gaps, and residual unknowns.
@@ -77,7 +76,7 @@ check.
 
 ## Design Lenses
 
-Authoritative design-review dimension families; check each:
+Design-review investigation prompts; select depth by relevance and risk:
 
 - `design_quality`: responsibility, cohesion, information hiding, contracts,
   dependency and composition choices, ownership, state, resource safety,
@@ -182,6 +181,6 @@ module and that simplification is explicit.
   files, tests, implementation steps, and dependency constraints.
 - Treating a remembered slogan list as the design-principles baseline, or
   reporting every baseline item without an applicability and materiality check.
-- Omitting dimensions, or printing every detail so the real blocker is buried.
+- Claiming readiness beyond the inspected scope, or burying blockers in checklists.
 - Rewriting the design during a review-only pass.
 - Losing accepted deferrals during synthesis.

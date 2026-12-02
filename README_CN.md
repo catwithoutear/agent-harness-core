@@ -29,7 +29,7 @@ English: [README.md](README.md)。
 ```bash
 npx @catwithoutear/agent-harness-core harness-project \
   --target /path/to/repo \
-  --clients codex,claude,opencode,omp,zcode \
+  --clients codex,claude,opencode,omp,zcode,antigravity \
   --content rules,templates,skills,subagents,hooks
 ```
 
@@ -77,6 +77,10 @@ ZCode 对共享 command 文件保持字节不变。已安装 CLI 能发现嵌套
 - ZCode 没有受支持的原生事件对应 `pre-compact-handoff`，因此该 intent 保持 unsupported。
 
 Adapter 只输出 `additionalContext`。如果 `hooks.enabled` 缺失，只有在显式选择 Hooks 时 projector 才会将其设为 `true`。已有的 `hooks.enabled: false` 保持为 false，并产生 `configured-disabled` warning。项目级 Hook 的 trust 和 admission 仍由 ZCode 管理；projector 只写入声明，不会 grant 或 revoke trust。
+
+## Antigravity 投影
+
+Antigravity 复用公共的 `.agents/skills/<runtimeName>/`（项目级）与 `~/.agents/skills/<runtimeName>/`（用户全局）技能路径，不在 `.gemini/config/skills/` 下生成重复副本。Subagents 渲染到独立的单层 `.agents/antigravity/agents/<runtimeName>.md`（项目级）或 `~/.agents/antigravity/agents/<runtimeName>.md`（用户全局），使用 Antigravity 原生 front matter（`subagent: true`、`mainAgent: false`、`model: inherit`、`commandExecutionPolicy: auto|sandbox` 与映射后的原生 `tools:` 白名单），避免与旧格式 `~/.agents/agents/*.md` 冲突。Antigravity 不投影原生 commands 和 hooks。
 
 ## 可选第三方技能
 
@@ -217,15 +221,11 @@ writing any global file.
 
 ## Change Workspace Design Packs
 
-使用一个工作循环，由任务条件决定需要哪些材料：
+使用一个工作循环，按任务需要准备材料。方案已明确的局部修改可以在简短计划中说明目标、源码范围和验证，无需另写不需要 design/pack 的理由或任务文档。实质方案决策尚未明确时，按 `rules/loop-contract.md:Solution Decision Record` 处理，再开展依赖它的实现。pack 用于解决实际的归属、依赖顺序、生命周期/失败行为或交接问题，也适用于项目明确要求的情况；需要的设计和任务应经过实质审阅。
 
-- 措辞、格式或类似的局部修改，不改变行为、接口、生命周期、依赖、迁移或失败契约时，读取当前源码，完成小范围修改并验证。
-- 方案已明确且不触发 implementation-design 的有限实现，记录目标、源码范围、不需要 design/pack 的原因、验证及回滚；风险需要时审阅这份计划。
-- 方案决策尚未明确时，先按 `rules/loop-contract.md:Solution Decision Record` 记录 comparison，再审阅 solution design、判断 implementation-design 触发条件；需要 pack 时先审阅，再创建和审阅 task slices。
+审阅用户要求的范围，包括任务提交和必要上下文。代码/设计维度作为调查提示；普通审阅不要求逐维度 N/A、全量单元盘点、源码收据或正式 gate。明确选择的正式审阅保留其指定覆盖范围和证据责任。详见 `workflow-control` 和对应 multi-lens 技能。
 
-每次一般或最终审阅必须覆盖完整任务范围及全部代码/设计维度与项目基线。材料条件、风险和角色分工只影响调查深度及独立性，不减少范围或维度。不适用须经过检查并有证据；缺失证据保留为缺口。共同义务由 `workflow-control` 拥有，代码和设计清单分别由原 multi-lens 技能拥有。
-
-Solution design 决定行为和边界。需要 `implementation-design/` pack 时，它负责把已接受的方案映射到代码归属、依赖方向、运行与失败流程、实施顺序和测试点。文件存在或结构校验通过都不等于获得批准。后续工作如果改变了方案决策，应回到 solution design，并重新检查依赖它的 pack 和 task evidence。
+Solution design 决定行为和边界。需要 pack 时，它将已接受的方案映射到归属、依赖、运行/失败流程和测试。文件存在或结构校验通过都不等于获得批准。方案决策改变时，应回到 solution design 并重新检查依赖它的证据。
 
 legacy proposal workspace 必须先通过迁移进入 structured layout；不要把 pack 或 task-slice writer 当作隐式迁移手段：
 

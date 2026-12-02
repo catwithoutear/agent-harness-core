@@ -47,7 +47,7 @@ obvious lines over a dense expression when that preserves local reasoning.
 
 ## Operation-Level Discovery
 
-Decompose each unit into actual operations and required results: Boolean,
+For a material reuse question, identify actual operations and required results: Boolean,
 position/value, count, transformation, formatting, insertion, or aggregation.
 Match those semantics against current public capabilities, exact declarations,
 supported dependencies, callers, and failure/ownership contracts. Inspect both
@@ -63,8 +63,8 @@ entire library or introduce a dependency to obtain a shorter expression.
 
 ## Necessity And Consumer Trace
 
-For every relevant key block, assertion, wrapper, branch, and intermediate
-state, identify the requirement or invariant it protects and the strongest
+For a proposed removal or material keep claim, identify the requirement or
+invariant it protects and the strongest
 concrete keep reason. Ask what observable behavior would change if it were
 removed or replaced. Retain distinctions only when a consumer must act
 differently; preserve contract checks, diagnostics and defensive boundaries
@@ -85,7 +85,7 @@ callbacks or state needed again later.
 
 ## Counterfactual And Optional Ablation
 
-Always reason through the deletion/replacement counterfactual. When a material
+Reason through the proposed deletion/replacement counterfactual. When a material
 necessity or equivalence question remains testable, consider an isolated,
 single-factor ablation: freeze the baseline, change only that construct, and
 compare the behavior invariants through the same relevant checks. Use the
@@ -140,58 +140,29 @@ Runnable check: <narrow command/check, or unavailable reason>
 
 ### Capability Comparison Evidence
 
-For a key block retaining multiple operations, wrappers, branches, or
-intermediate state, make the operation-level comparison inspectable. Execute
-the following steps in order before choosing its disposition, and record the
-comparison in the existing disposition or referenced review evidence:
+For a material necessity or equivalence claim, make the comparison inspectable.
+Ordinary work records only what affects the decision; a brief source argument
+can suffice. It requires no per-block record or proof of irreducibility.
+Explicitly exhaustive or formal coverage assignments retain their required
+comparisons and existing evidence references.
 
-- **Block and purpose:** source anchor, actual operations and required results.
-  Separate the operations being questioned from the behavior they must protect.
-  Fix the applicable validation, defaults, errors, ordering and lifetime as
-  constraints on the comparison; necessity of a protective check does not by
-  itself establish necessity of surrounding calls or intermediate state.
-- **Capability checked:** exact interface/implementation or production pattern
-  inspected, with a source reference; a helper name or failed name search alone
-  is insufficient. Before comparing individual current calls, select a public
-  API family for the original input and the full required result combination.
-  Record how the applicable project/library selection guidance, or the owning
-  module's public file/symbol index, selects that family. An intermediate binding
-  does not make its sub-input the only possible API boundary. Compare the
-  required result form as well: an owning collection versus a view followed by
-  collection, or separate output destinations versus a single return value.
-  Inspect the closest competing public capability matching that full shape,
-  even when an index lists only a narrower helper; an index is not proof of
-  absence. Construct its call retaining every required destination under the
-  scope's interface-change authority; judge authorized final signatures, then
-  verify the actual overloads, failures and lifetimes. Naming
-  a capability, restating a selection rule, or comparing only a different
-  spelling of the current calls does not complete discovery. Keep the search
-  bounded; if the family or call cannot be checked, record the remaining gap.
-- **Alternative and keep reason:** construct the proposed final call form under
-  those fixed behavior constraints, then test the strongest reason for
-  retaining the current operations against its actual semantics. Preserve
-  protective checks and local state when their removal is not the operation
-  being questioned. Rejecting a candidate that drops a required boundary
-  rejects that candidate, not every simplification of the block; check whether
-  the existing capability can simplify the operations while keeping the boundary.
-  Record the source-backed semantic difference that accepts or defeats the
-  keep reason. Distinguish a required result from the current statements that
-  produce it: keeping a result does not require keeping separate calls. A
-  difference in input categories alone
-  is not proof that an interface needs separate calls; inspect per-operation
-  options and failure behavior before deciding.
-- **Safety and disposition:** preserve defaults, validation, failure propagation,
-  evaluation order/count, ownership and temporary lifetime as applicable;
-  choose keep/simplify/replace/remove/needs decision and state validation limits.
-  A keep reason must explain why the questioned operations are needed, not just
-  why some other part of the block must remain. An unverified equivalent call
-  form or a comparison against different behavior remains a coverage gap.
+- **Block and purpose:** identify the operations and required results. Hold
+  validation, defaults, errors, ordering and lifetime fixed.
+- **Capability checked:** inspect the actual interface or production pattern
+  for the original input and full result combination, including applicable
+  selection guidance. A helper name or empty name search is insufficient;
+  keep discovery bounded and state material unavailable evidence.
+- **Alternative and keep reason:** reconstruct proposed final signatures and
+  call sites within current authority, and test the strongest keep premise.
+  Rejecting an alternative that drops a necessary check does not establish
+  that all surrounding operations are necessary.
+- **Safety and disposition:** preserve failure propagation, evaluation order,
+  ownership and temporary lifetime. Choose keep/simplify/replace/remove or
+  request the needed owner decision; state validation limits.
 
-An inline paragraph can supply all four facts. Group trivial blocks only when
-purpose, inspected capability, invariants and disposition are shared. Split out
-a key block whose keep reason differs; a function-level row must not hide it.
-No exhaustive table or new artifact is required. An unavailable comparison
-supports a gap, not a checked keep decision or `NO_SAFE_SIMPLIFICATION`.
+For required formal comparisons, unavailable or unrelated evidence remains a
+coverage gap. The existing source and owner acceptance rules still apply;
+source identity alone does not prove semantic equivalence.
 
 For example, a batch reader may allow a failure policy on each read. Different
 required/optional inputs do not justify separate batches if the same call form

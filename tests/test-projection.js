@@ -534,7 +534,7 @@ export async function run(test) {
       const workflowSource = fs.readFileSync(workflowRecord.target, "utf8");
       assert.match(
         workflowSource,
-        /solution-design review[\s\S]*implementation-design[\s\S]*task set/i
+        /Required Materials|requested scope|requested task scope|authorized scope/i
       );
       assert(payload.warnings.includes("client codex global command projection uses a deprecated client feature"));
     });
@@ -570,7 +570,7 @@ export async function run(test) {
       );
       assert.match(
         commandText,
-        /solution-design review[\s\S]*implementation-design[\s\S]*task set/i
+        /Required Materials|requested scope|requested task scope|authorized scope/i
       );
       assert.match(
         planText,
@@ -598,7 +598,7 @@ export async function run(test) {
       assert.equal(fs.existsSync(ompWorkflowPath), true);
       assert.match(
         fs.readFileSync(ompWorkflowPath, "utf8"),
-        /solution-design review[\s\S]*implementation-design[\s\S]*task set/i
+        /Required Materials|requested scope|requested task scope|authorized scope/i
       );
       assert.match(
         fs.readFileSync(ompPlanPath, "utf8"),
@@ -645,7 +645,7 @@ export async function run(test) {
         "utf8"
       );
       for (const text of [plannerSkill, loopRule]) {
-        assert.match(text, /solution-design review[\s\S]*implementation-design[\s\S]*task set/i);
+        assert.match(text, /Required Materials|requested scope|requested task scope|authorized scope/i);
       }
       assert.match(workflowSkill, /rules\/loop-contract\.md/);
       assert.match(workflowSkill, /## Continuous Convergence/);
@@ -678,7 +678,7 @@ export async function run(test) {
         );
         assert.match(
           projectedLoopRule,
-          /solution-design review[\s\S]*implementation-design[\s\S]*task set/i
+          /Required Materials|requested scope|requested task scope|authorized scope/i
         );
         assert.match(projectedWorkflow, /rules\/loop-contract\.md/);
         assert.match(projectedPlanner, /Use `plan-only` for compact work/);
@@ -1065,13 +1065,13 @@ export async function run(test) {
 
       const simplify = fs.readFileSync(simplifyPath, "utf8");
       assert.match(simplify, /Scope Packet/);
-      assert.match(simplify, /merge-base/);
-      assert.match(simplify, /git log <base>\.\.HEAD/);
+      assert.match(simplify, /candidate bases/);
+      assert.match(simplify, /task commits/);
       assert.match(simplify, /edit_authorized/);
       assert.match(simplify, /requested_mode=apply/);
       assert.match(simplify, /requested_mode=opportunities/);
-      assert.match(simplify, /Pass the Scope Packet to `code-simplifier`/);
-      assert.match(simplify, /Do not treat an empty current diff as an empty review/);
+      assert.match(simplify, /Use `code-simplifier` when useful/);
+      assert.match(simplify, /an empty\s+current diff does not make a committed task empty/);
       assert.match(simplify, /references\/minimal-implementation\.md/);
 
       const minimalImplementation = fs.readFileSync(minimalImplementationPath, "utf8");
@@ -1118,9 +1118,9 @@ export async function run(test) {
       assert.match(simplifierAgent, /NEEDS_AUTHORIZATION/);
       assert.match(simplifierAgent, /Unit Inventory/);
       assert.match(simplifierAgent, /every class, function, method, and key block/);
-      assert.match(simplifierAgent, /coverage complete/);
+      assert.match(simplifierAgent, /explicitly exhaustive assignment/);
       assert.match(simplifierAgent, /references\/minimal-implementation\.md/);
-      assert.match(simplifierAgent, /authoritative shared owner/);
+      assert.match(simplifierAgent, /Ordinary assignments require no complete Unit Inventory/);
 
       for (const projected of [
         path.join(target, ".claude", "agents", "code-simplifier.md"),
@@ -1131,7 +1131,7 @@ export async function run(test) {
         const text = fs.readFileSync(projected, "utf8");
         assert.match(text, /edit_authorized=true/);
         assert.match(text, /NEEDS_AUTHORIZATION/);
-        assert.match(text, /EvidenceRef is/);
+        assert.match(text, /material comparison evidence/);
       }
     });
   });
