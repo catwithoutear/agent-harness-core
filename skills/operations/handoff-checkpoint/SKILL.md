@@ -5,9 +5,12 @@ description: Use when continuing work later, compacting context, handing work to
 
 # Handoff Checkpoint
 
-Write a handoff when work must continue in a later session, another agent, or a
-context-compacted run. The next agent should be able to resume from current
-filesystem state without trusting stale conversation history.
+Prefer writing a compact handoff at natural phase boundaries (research -> design
+-> implementation -> review) and starting a fresh session—or forking a separate
+session for parallel tracks—rather than waiting for lossy mid-task compaction.
+The next agent should be able to resume from pinned file paths, verified
+decisions, and current filesystem state without trusting stale conversation
+history.
 
 ## Include
 

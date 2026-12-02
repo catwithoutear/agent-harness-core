@@ -90,6 +90,10 @@ node bin/harness-project.js \
   --json
 ```
 
+When working on harness skill/subagent governance in this repo, include
+`--skill-categories meta` (or `--include-optional-skills`) so `meta` skills
+are also projected.
+
 Verify the projection:
 
 ```bash

@@ -899,7 +899,7 @@ export async function run(test) {
     });
   });
 
-  await test("third-party skills are opt-in", () => {
+  await test("third-party and meta skills are opt-in", () => {
     withTempTarget((target) => {
       const defaultRun = capture(() =>
         runHarnessProject([
@@ -915,11 +915,14 @@ export async function run(test) {
       );
       assert.equal(defaultRun.status, 0, defaultRun.stderr);
       const defaultPayload = JSON.parse(defaultRun.stdout);
-      assert.equal(defaultPayload.summary.skills, 31);
+      assert.equal(defaultPayload.summary.skills, 24);
       assert(defaultPayload.records.some((record) => record.asset_id === "harness-deploy"));
       assert(defaultPayload.records.some((record) => record.asset_id === "show-me"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "archify"));
+      assert(!defaultPayload.records.some((record) => record.asset_id === "architecture-diagram"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "glab"));
+      assert(!defaultPayload.records.some((record) => record.asset_id === "skill-judge"));
+      assert(!defaultPayload.records.some((record) => record.asset_id === "skill-cleaner"));
       assert(!defaultPayload.records.some((record) => record.source.includes("skills/third-party")));
 
       const categoryRun = capture(() =>
@@ -938,10 +941,32 @@ export async function run(test) {
       );
       assert.equal(categoryRun.status, 0, categoryRun.stderr);
       const categoryPayload = JSON.parse(categoryRun.stdout);
-      assert.equal(categoryPayload.summary.skills, 23);
+      assert.equal(categoryPayload.summary.skills, 24);
       assert(categoryPayload.records.every((record) => record.source.includes("skills/third-party")));
       assert(categoryPayload.records.some((record) => record.asset_id === "environment-profile-vault"));
       assert(categoryPayload.records.some((record) => record.asset_id === "pve-vm-operations"));
+      assert(categoryPayload.records.some((record) => record.asset_id === "architecture-diagram"));
+
+      const metaRun = capture(() =>
+        runHarnessProject([
+          "--target",
+          target,
+          "--dry-run",
+          "--json",
+          "--clients",
+          "codex",
+          "--content",
+          "skills",
+          "--skill-categories",
+          "meta"
+        ])
+      );
+      assert.equal(metaRun.status, 0, metaRun.stderr);
+      const metaPayload = JSON.parse(metaRun.stdout);
+      assert.equal(metaPayload.summary.skills, 7);
+      assert(metaPayload.records.some((record) => record.asset_id === "skill-judge"));
+      assert(metaPayload.records.some((record) => record.asset_id === "skill-cleaner"));
+      assert(metaPayload.records.some((record) => record.asset_id === "novelty-assessment"));
 
       const selectedRun = capture(() =>
         runHarnessProject([
