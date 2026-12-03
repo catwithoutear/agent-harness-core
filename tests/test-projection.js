@@ -921,6 +921,8 @@ export async function run(test) {
       assert(!defaultPayload.records.some((record) => record.asset_id === "archify"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "architecture-diagram"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "glab"));
+      assert(!defaultPayload.records.some((record) => record.asset_id === "glab-mr-description"));
+      assert(!defaultPayload.records.some((record) => record.asset_id === "repomix-explorer"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "skill-judge"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "skill-cleaner"));
       assert(!defaultPayload.records.some((record) => record.source.includes("skills/third-party")));
@@ -941,11 +943,13 @@ export async function run(test) {
       );
       assert.equal(categoryRun.status, 0, categoryRun.stderr);
       const categoryPayload = JSON.parse(categoryRun.stdout);
-      assert.equal(categoryPayload.summary.skills, 24);
+      assert.equal(categoryPayload.summary.skills, 26);
       assert(categoryPayload.records.every((record) => record.source.includes("skills/third-party")));
       assert(categoryPayload.records.some((record) => record.asset_id === "environment-profile-vault"));
       assert(categoryPayload.records.some((record) => record.asset_id === "pve-vm-operations"));
       assert(categoryPayload.records.some((record) => record.asset_id === "architecture-diagram"));
+      assert(categoryPayload.records.some((record) => record.asset_id === "glab-mr-description"));
+      assert(categoryPayload.records.some((record) => record.asset_id === "repomix-explorer"));
 
       const metaRun = capture(() =>
         runHarnessProject([
