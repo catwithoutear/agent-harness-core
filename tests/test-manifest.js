@@ -14,7 +14,7 @@ export async function run(test) {
     assert.equal(result.ok, true);
     assert.equal(result.summary.clients, 6);
     assert.equal(result.summary.commands, 6);
-    assert.equal(result.summary.skills, 55);
+    assert.equal(result.summary.skills, 57);
     assert.equal(result.summary.agents, 11);
     assert.equal(result.summary.hooks, 6);
     assert.equal(result.summary.templates, 12);
@@ -283,13 +283,15 @@ export async function run(test) {
       fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
     );
     const thirdParty = manifest.assets.skills.filter((skill) => skill.category === "third-party");
-    assert.equal(thirdParty.length, 24);
+    assert.equal(thirdParty.length, 26);
     for (const skill of thirdParty) {
       assert.equal(skill.enabledByDefault, false, `${skill.id} should be opt-in`);
       assert.match(skill.source, /^skills\/third-party\//);
     }
     assert(thirdParty.some((skill) => skill.id === "glab"));
+    assert(thirdParty.some((skill) => skill.id === "glab-mr-description"));
     assert(thirdParty.some((skill) => skill.id === "redmine"));
+    assert(thirdParty.some((skill) => skill.id === "repomix-explorer"));
     assert(thirdParty.some((skill) => skill.id === "mermaid-diagrams"));
     assert(thirdParty.some((skill) => skill.id === "environment-profile-vault"));
     assert(thirdParty.some((skill) => skill.id === "archify"));

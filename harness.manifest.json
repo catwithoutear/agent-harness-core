@@ -1959,6 +1959,37 @@
         ]
       },
       {
+        "id": "glab-mr-description",
+        "category": "third-party",
+        "audience": "model",
+        "source": "skills/third-party/glab-mr-description",
+        "runtimeName": "glab-mr-description",
+        "description": "Use when drafting, simplifying, or updating a GitLab MR description from its changes, actual test evidence, shared-library impact, and stacked MR relationships.",
+        "triggers": [
+          "MR description",
+          "merge request description",
+          "update MR summary",
+          "stacked MR description"
+        ],
+        "negativeTriggers": [
+          "post inline MR review comment",
+          "read-only MR status check"
+        ],
+        "requires": [
+          "glab skill for reading or updating remote MR descriptions"
+        ],
+        "priority": 30,
+        "enabledByDefault": false,
+        "clients": [
+          "codex",
+          "claude",
+          "opencode",
+          "omp",
+          "zcode",
+          "antigravity"
+        ]
+      },
+      {
         "id": "glab-mr-discuss",
         "category": "third-party",
         "audience": "model",
@@ -2276,6 +2307,39 @@
         ],
         "requires": [
           "Redmine API URL and API key when making requests"
+        ],
+        "priority": 30,
+        "enabledByDefault": false,
+        "clients": [
+          "codex",
+          "claude",
+          "opencode",
+          "omp",
+          "zcode",
+          "antigravity"
+        ]
+      },
+      {
+        "id": "repomix-explorer",
+        "category": "third-party",
+        "audience": "model",
+        "source": "skills/third-party/repomix-explorer",
+        "runtimeName": "repomix-explorer",
+        "description": "Use when exploring an unfamiliar local or remote GitHub repository at a high level with Repomix CLI (overview, pattern discovery, metrics). Do not use for targeted edits, single-symbol lookups, or local builds/tests.",
+        "triggers": [
+          "analyze repo",
+          "repository structure",
+          "explore GitHub repo",
+          "repomix",
+          "codebase metrics"
+        ],
+        "negativeTriggers": [
+          "targeted code edit",
+          "single-symbol lookup in local repo",
+          "running tests or builds"
+        ],
+        "requires": [
+          "repomix CLI (or npx repomix)"
         ],
         "priority": 30,
         "enabledByDefault": false,
