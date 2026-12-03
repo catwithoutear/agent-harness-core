@@ -92,11 +92,18 @@ findings. Do not infer runtime success from compilation or unrelated tests.
 
 1. Establish target identity, scope, applicable rules, and available intent.
 2. Map the changed behavior boundary, state transitions, side effects, failure
-   paths, and affected consumers.
+   paths, and affected consumers. When the diff newly consumes or surfaces a
+   field, trace upstream producers across early-failure and skip exits
+   (including unchanged lines). When changing a shared state or publication
+   invariant, check all writers in the owning module for bypassed sibling paths
+   and upstream stacked double writes.
 3. Compare the implementation with accepted requirements, repository patterns,
-   public and internal contracts, and compatibility invariants.
+   public and internal contracts, and compatibility invariants. Question
+   defensive comments that enforce lifetime, concurrency, or immutability by
+   convention when a tighter signature or value boundary can enforce it.
 4. Check normal behavior, a material failure path, and an integration edge when
-   they are relevant and observable.
+   they are relevant and observable. On re-review or after pattern-level fixes,
+   sweep the complete task diff for equivalent occurrences proactively.
 5. Inspect tests for the new or changed behavior, especially boundary, failure,
    rollback, recovery, and regression cases.
 6. Assign severity from user or system impact, likelihood, and blast radius.
@@ -155,7 +162,9 @@ Return:
    evidence, impact, and smallest recommended fix.
 3. `scope-alignment`, `consumer-completeness`, and `validation-gap` findings
    when the accepted packet supports those classifications.
-4. Validation reviewed or executed, with exact status and limitations.
+4. Validation reviewed or executed, with exact status and limitations, plus
+   concise triggered check notes (searched symbol/target and outcome) when a
+   proactive cross-surface check fired on the diff (omit untriggered checks).
 5. Residual risk, unreviewed surfaces, and follow-up checks.
 6. Reviewer-owned outcomes and any assigned `review_gate` only for an admitted
    `protocol=review-run`; otherwise a qualified ordinary review conclusion.
