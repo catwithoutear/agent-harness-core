@@ -105,6 +105,23 @@ Answer in this shape:
 
 Keep the answer short. This skill chooses a path; it does not perform the path.
 
+## Optional Meta Skills
+
+Meta-governance and research skills (`category: "meta"`, `enabledByDefault: false`)
+stay out of default project skill lists to keep turn-1 context lean. Project
+them explicitly with `--skill-categories meta`, or read them on demand from
+`.harness/core/<source>/SKILL.md` in deployed repositories:
+
+| Skill | Use when | Source |
+|---|---|---|
+| `skill-authoring-governance` | authoring or routing skills and manifest entries | `skills/review/skill-authoring-governance/SKILL.md` |
+| `skill-judge` | evaluating skill quality before migration or release | `skills/review/skill-judge/SKILL.md` |
+| `skill-cleaner` | auditing client skill roots for bloat or duplicates | `skills/operations/skill-cleaner/SKILL.md` |
+| `subagent-judge` | evaluating subagent prompt quality and contracts | `skills/review/subagent-judge/SKILL.md` |
+| `subagent-projection-review` | reviewing canonical roles vs client projections | `skills/review/subagent-projection-review/SKILL.md` |
+| `workflow-packaging-auditor` | auditing work history for repeatable automation | `skills/workflow/workflow-packaging-auditor/SKILL.md` |
+| `novelty-assessment` | judging research idea novelty against prior work | `skills/workflow/novelty-assessment/SKILL.md` |
+
 ## Common Mistakes
 
 - Recommending a skill only because its name matches one word in the request.

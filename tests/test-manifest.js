@@ -14,7 +14,7 @@ export async function run(test) {
     assert.equal(result.ok, true);
     assert.equal(result.summary.clients, 6);
     assert.equal(result.summary.commands, 6);
-    assert.equal(result.summary.skills, 54);
+    assert.equal(result.summary.skills, 55);
     assert.equal(result.summary.agents, 11);
     assert.equal(result.summary.hooks, 6);
     assert.equal(result.summary.templates, 12);
@@ -283,7 +283,7 @@ export async function run(test) {
       fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
     );
     const thirdParty = manifest.assets.skills.filter((skill) => skill.category === "third-party");
-    assert.equal(thirdParty.length, 23);
+    assert.equal(thirdParty.length, 24);
     for (const skill of thirdParty) {
       assert.equal(skill.enabledByDefault, false, `${skill.id} should be opt-in`);
       assert.match(skill.source, /^skills\/third-party\//);
@@ -293,7 +293,7 @@ export async function run(test) {
     assert(thirdParty.some((skill) => skill.id === "mermaid-diagrams"));
     assert(thirdParty.some((skill) => skill.id === "environment-profile-vault"));
     assert(thirdParty.some((skill) => skill.id === "archify"));
-    assert(!thirdParty.some((skill) => skill.id === "architecture-diagram"));
+    assert(thirdParty.some((skill) => skill.id === "architecture-diagram"));
     const pveVmOperations = thirdParty.find((skill) => skill.id === "pve-vm-operations");
     assert(pveVmOperations);
     assert(
@@ -302,6 +302,17 @@ export async function run(test) {
       )
     );
     assert(!manifest.assets.skills.some((skill) => skill.id === "pretty-mermaid"));
+  });
+
+  await test("meta skills are opt-in manifest assets", () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
+    );
+    const metaSkills = manifest.assets.skills.filter((skill) => skill.category === "meta");
+    assert.equal(metaSkills.length, 7);
+    for (const skill of metaSkills) {
+      assert.equal(skill.enabledByDefault, false, `${skill.id} should be opt-in`);
+    }
   });
 
   await test("slash command runtime names are namespaced", () => {

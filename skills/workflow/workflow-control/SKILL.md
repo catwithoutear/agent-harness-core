@@ -12,10 +12,9 @@ agreed slice, or closing work without reviewable evidence.
 ## Risk Tiers
 
 Scale investigation and coordination to actual uncertainty and impact. Local,
-settled work can use a short plan and direct verification. Write design and
-handoff materials when unresolved decisions, dependency order or coordination
-make them useful, or when project policy requires them. High risk may justify
-independent review; ordinary disagreement does not require a council.
+settled work can use a short plan and direct verification; skip a separate
+simplify pass for routine edits. High risk may justify independent review;
+ordinary disagreement does not require a council.
 
 ## Loop
 
@@ -27,9 +26,10 @@ and packets used at each step.
 ## Continuous Convergence
 
 For execution requests, continue authorized work until the overall objective
-satisfies its acceptance criteria. No workflow keyword or fixed phrase is
-required. Respect explicit plan-only, review-only, budget, and staged-stop
-requests; completion never grants additional action authority or scheduling.
+satisfies its acceptance criteria, without asking the user to send another "continue" message.
+No workflow keyword or fixed phrase is required. Respect explicit plan-only,
+review-only, budget, and staged-stop requests; completion never grants extra
+authority or scheduling.
 
 | Instruction | Result |
 |---|---|
@@ -38,12 +38,9 @@ requests; completion never grants additional action authority or scheduling.
 | `use the workflow to inspect the current state` | Complete the inspection only; no implementation authority. |
 | `plan first and wait for approval` | Deliver the plan and stop before implementation. |
 
-Keep the overall objective and applicable acceptance criteria in current context,
-then continue without asking the user to send another "continue" message.
-
 After each implementation, review, correction, or verification iteration:
 
-1. Evaluate the overall objective against the user request and acceptance criteria;
+1. Evaluate the overall objective against the request and acceptance criteria;
    do not substitute a phase, slice, review, or command gate for completion.
 2. If incomplete, select the smallest safe in-scope next action and re-enter the
    appropriate phase. Findings, failed checks, `NOT_READY`, and missing evidence
@@ -54,11 +51,16 @@ After each implementation, review, correction, or verification iteration:
    is needed.
 
 `READY` advances only the current phase; `READY_WITH_NOTES` completes the
-objective only when the acceptance criteria allow every residual note. Preserve
-the objective, evidence, remaining gaps, and exact next action across handoffs
-and compaction checkpoints. Pause dependent work with `NEEDS_USER_DECISION` when
-owner authority is required. If an external blocker persists after reasonable
-safe attempts, report partial status and next action without claiming completion.
+objective only when the acceptance criteria allow every residual note. Pause
+dependent work with `NEEDS_USER_DECISION` when owner authority is required. If
+an external blocker persists after reasonable safe attempts, report partial
+status and next action without claiming completion.
+
+## Phase Handoff And Session Fork
+
+Prefer writing a compact `handoff-checkpoint` at phase boundaries (research ->
+design -> implementation -> review) and starting a fresh session over letting a
+long thread degrade into mid-task compaction; fork a new session for parallel tracks.
 
 ## Role Contracts
 
@@ -207,10 +209,3 @@ Load `review-packet-gate/references/review-run-routing.md` only when a formal
 Council is not majority vote. Use one synthesizer over multiple independent
 positions, preserving evidence quality, minority concerns, and the decision
 owner. Never use council for routine disagreement or missing basic context.
-
-## Common Mistakes
-
-- Planning from remembered files or choosing custom code before Minimal Implementation Gate.
-- Expanding slices mid-implementation or triggering a separate simplify pass for routine edits.
-- Stopping after review without planned verification, or stopping at `NOT_READY` during continuous convergence.
-- Treating warnings as harmless, or coding from prose designs lacking topology/lifecycle/order when required.

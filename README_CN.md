@@ -82,13 +82,14 @@ Adapter 只输出 `additionalContext`。如果 `hooks.enabled` 缺失，只有�
 
 Antigravity 复用公共的 `.agents/skills/<runtimeName>/`（项目级）与 `~/.agents/skills/<runtimeName>/`（用户全局）技能路径，不在 `.gemini/config/skills/` 下生成重复副本。Subagents 渲染到独立的单层 `.agents/antigravity/agents/<runtimeName>.md`（项目级）或 `~/.agents/antigravity/agents/<runtimeName>.md`（用户全局），使用 Antigravity 原生 front matter（`subagent: true`、`mainAgent: false`、`model: inherit`、`commandExecutionPolicy: auto|sandbox` 与映射后的原生 `tools:` 白名单），避免与旧格式 `~/.agents/agents/*.md` 冲突。Antigravity 不投影原生 commands 和 hooks。
 
-## 可选第三方技能
+## 可选第三方与元治理技能
 
-使用 `--content skills` 时，core workflow skills 会默认安装。
-`skills/third-party/` 下的工具型技能需要显式选择，因为它们封装外部工具或
-通用效率工作流，不属于 core control loop。
+使用 `--content skills` 时，core workflow skills 会默认安装。`skills/third-party/`
+下的工具型技能（`category: "third-party"`）与 harness 元治理/研究技能（`category: "meta"`）
+均默认按需启用（`enabledByDefault: false`），以精简目标仓库的首轮技能索引；在已部署
+仓库中，仍可通过 `ask-harness` 按需读取 `.harness/core/skills/` 下的 `meta` 技能。
 
-安装全部可选第三方技能：
+安装全部可选第三方或元治理技能：
 
 ```bash
 npx @catwithoutear/agent-harness-core harness-project \
@@ -96,6 +97,12 @@ npx @catwithoutear/agent-harness-core harness-project \
   --clients codex \
   --content skills \
   --skill-categories third-party
+
+npx @catwithoutear/agent-harness-core harness-project \
+  --target /path/to/repo \
+  --clients codex \
+  --content skills \
+  --skill-categories meta
 ```
 
 只安装指定第三方技能：

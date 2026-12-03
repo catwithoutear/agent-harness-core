@@ -537,9 +537,9 @@
         "triggers": [
           "clarify this instruction",
           "rewrite this prompt",
-          "完善提示词",
-          "优化任务说明",
-          "澄清需求",
+          "\u5b8c\u5584\u63d0\u793a\u8bcd",
+          "\u4f18\u5316\u4efb\u52a1\u8bf4\u660e",
+          "\u6f84\u6e05\u9700\u6c42",
           "conflicting constraints",
           "unclear action boundary"
         ],
@@ -599,7 +599,7 @@
       },
       {
         "id": "workflow-packaging-auditor",
-        "category": "workflow",
+        "category": "meta",
         "audience": "model",
         "source": "skills/workflow/workflow-packaging-auditor",
         "runtimeName": "workflow-packaging-auditor",
@@ -621,6 +621,7 @@
           "existing skills, agents, hooks, scripts, or automations inventory"
         ],
         "priority": 75,
+        "enabledByDefault": false,
         "clients": [
           "codex",
           "claude",
@@ -740,7 +741,7 @@
       },
       {
         "id": "novelty-assessment",
-        "category": "workflow",
+        "category": "meta",
         "audience": "user",
         "source": "skills/workflow/novelty-assessment",
         "runtimeName": "novelty-assessment",
@@ -752,11 +753,11 @@
           "prior work overlap",
           "reviewer says we overlap",
           "is this worth pursuing",
-          "创新点",
-          "有没有 novelty",
-          "撞车",
-          "论证创新性",
-          "值不值得做"
+          "\u521b\u65b0\u70b9",
+          "\u6709\u6ca1\u6709 novelty",
+          "\u649e\u8f66",
+          "\u8bba\u8bc1\u521b\u65b0\u6027",
+          "\u503c\u4e0d\u503c\u5f97\u505a"
         ],
         "negativeTriggers": [
           "literature summary without a contribution judgment",
@@ -768,6 +769,7 @@
           "access to the closest related work, by search or supplied papers"
         ],
         "priority": 80,
+        "enabledByDefault": false,
         "clients": [
           "codex",
           "claude",
@@ -1248,7 +1250,7 @@
       },
       {
         "id": "skill-judge",
-        "category": "review",
+        "category": "meta",
         "audience": "model",
         "source": "skills/review/skill-judge",
         "runtimeName": "skill-judge",
@@ -1269,6 +1271,7 @@
           "references/rubric.md"
         ],
         "priority": 75,
+        "enabledByDefault": false,
         "clients": [
           "codex",
           "claude",
@@ -1351,7 +1354,7 @@
       },
       {
         "id": "skill-authoring-governance",
-        "category": "review",
+        "category": "meta",
         "audience": "model",
         "source": "skills/review/skill-authoring-governance",
         "runtimeName": "skill-authoring-governance",
@@ -1370,6 +1373,7 @@
           "harness.manifest.json when packaged"
         ],
         "priority": 70,
+        "enabledByDefault": false,
         "clients": [
           "codex",
           "claude",
@@ -1381,7 +1385,7 @@
       },
       {
         "id": "subagent-projection-review",
-        "category": "review",
+        "category": "meta",
         "audience": "model",
         "source": "skills/review/subagent-projection-review",
         "runtimeName": "subagent-projection-review",
@@ -1402,6 +1406,7 @@
           "rendered client projection when available"
         ],
         "priority": 70,
+        "enabledByDefault": false,
         "clients": [
           "codex",
           "claude",
@@ -1413,7 +1418,7 @@
       },
       {
         "id": "subagent-judge",
-        "category": "review",
+        "category": "meta",
         "audience": "model",
         "source": "skills/review/subagent-judge",
         "runtimeName": "subagent-judge",
@@ -1435,6 +1440,7 @@
           "references/rubric.md"
         ],
         "priority": 70,
+        "enabledByDefault": false,
         "clients": [
           "codex",
           "claude",
@@ -1489,9 +1495,9 @@
           "minimal harness deployment",
           "update harness skills or agents",
           "migrate harness projections",
-          "部署 Harness",
-          "最简部署",
-          "部署时避免重复技能或智能体"
+          "\u90e8\u7f72 Harness",
+          "\u6700\u7b80\u90e8\u7f72",
+          "\u90e8\u7f72\u65f6\u907f\u514d\u91cd\u590d\u6280\u80fd\u6216\u667a\u80fd\u4f53"
         ],
         "negativeTriggers": [
           "application release or service rollout without harness assets",
@@ -1515,7 +1521,7 @@
       },
       {
         "id": "skill-cleaner",
-        "category": "operations",
+        "category": "meta",
         "audience": "model",
         "source": "skills/operations/skill-cleaner",
         "runtimeName": "skill-cleaner",
@@ -1537,6 +1543,7 @@
           "skills roots or client config paths"
         ],
         "priority": 70,
+        "enabledByDefault": false,
         "clients": [
           "codex",
           "claude",
@@ -1674,6 +1681,38 @@
           "typed JSON IR intent, Mermaid input, or system description",
           "repository evidence when the diagram must reflect real code",
           "Chrome/Chromium only for optional visual-check captures"
+        ],
+        "priority": 30,
+        "enabledByDefault": false,
+        "clients": [
+          "codex",
+          "claude",
+          "opencode",
+          "omp",
+          "zcode",
+          "antigravity"
+        ]
+      },
+      {
+        "id": "architecture-diagram",
+        "category": "third-party",
+        "audience": "model",
+        "source": "skills/third-party/architecture-diagram",
+        "runtimeName": "architecture-diagram",
+        "description": "Use when creating standalone dark-themed HTML/SVG architecture, cloud, infrastructure, service-mesh, or deployment diagrams.",
+        "triggers": [
+          "architecture diagram HTML",
+          "dark-themed SVG architecture diagram",
+          "cloud infrastructure SVG",
+          "service mesh HTML diagram"
+        ],
+        "negativeTriggers": [
+          "validated interactive JSON-IR diagram",
+          "raw Mermaid source",
+          "inline chat ASCII or diff sketch"
+        ],
+        "requires": [
+          "system components, boundaries, and connection details"
         ],
         "priority": 30,
         "enabledByDefault": false,
@@ -2222,7 +2261,7 @@
         "audience": "model",
         "source": "skills/third-party/redmine",
         "runtimeName": "redmine",
-        "description": "Use when querying or updating Redmine issues, wiki pages, time entries, custom fields, relations, attachments, or project trackers. Also triggers on 工单、缺陷、任务、bug、ticket、tracker, or issue.",
+        "description": "Use when querying or updating Redmine issues, wiki pages, time entries, custom fields, relations, attachments, or project trackers. Also triggers on \u5de5\u5355\u3001\u7f3a\u9677\u3001\u4efb\u52a1\u3001bug\u3001ticket\u3001tracker, or issue.",
         "triggers": [
           "Redmine",
           "issue tracker",

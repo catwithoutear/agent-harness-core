@@ -50,6 +50,10 @@ the boundary. Do not infer a design-to-code relationship from only one side.
 9. Validate cheap evidence before handoff: paths, links, diagram syntax when a
    renderer exists, output file existence, unresolved template tokens, placeholder
    text, and PDF render checks when requested.
+10. For rendered HTML, PDF, or exported diagram deliverables, open and visually
+    inspect the rendered output/pages when a browser or renderer is available to
+    catch clipped text, overlapping labels, or broken layout; otherwise report
+    visual inspection as `not run`.
 
 ## Output Modes
 

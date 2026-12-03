@@ -49,11 +49,15 @@ import { measureCoreSkillPromptSurface } from "../lib/core-skill-prompt-surface.
 // A core skill's prompt surface may grow only when the same change updates the
 // matching baseline and records why. Never round a measurement down to fit a
 // baseline.
+// Moving the 7 meta-governance/research skills to opt-in `category: "meta"` and
+// extracting examples/recipes in show-me and stacked-branch-workflow (offset
+// slightly by ask-harness meta routing, handoff-checkpoint, and visual checks)
+// ratchets all four baselines downward.
 const BASELINES = Object.freeze({
-  alwaysOnCoreSkillDescriptionChars: 5154,
-  defaultLoadedCoreSkillChars: 169599,
-  coreSkillPackageChars: 693277,
-  maxSingleCoreSkillChars: 11611
+  alwaysOnCoreSkillDescriptionChars: 4054,
+  defaultLoadedCoreSkillChars: 132367,
+  coreSkillPackageChars: 577999,
+  maxSingleCoreSkillChars: 11128
 });
 
 const LOAD_CLASSES = Object.freeze({

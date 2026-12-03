@@ -117,13 +117,15 @@ Antigravity-native front matter (`subagent: true`, `mainAgent: false`,
 `tools:` allowlists) so they do not collide with legacy `~/.agents/agents/*.md`
 profiles. Native commands and hooks are not projected for Antigravity (`false`).
 
-## Optional Third-Party Skills
+## Optional Third-Party And Meta Skills
 
 Core workflow skills are installed by default when `--content skills` is used.
-Utility skills under `skills/third-party/` are opt-in because they wrap external
-tools or broad productivity workflows rather than the core control loop.
+Utility skills under `skills/third-party/` (`category: "third-party"`) and
+harness governance/research skills (`category: "meta"`) are opt-in (`enabledByDefault: false`)
+so default target projections stay lean; in deployed repositories, `meta` skills
+remain available on demand under `.harness/core/skills/` via `ask-harness`.
 
-Install all optional third-party skills:
+Install all optional third-party or meta skills:
 
 ```bash
 npx @catwithoutear/agent-harness-core harness-project \
@@ -131,6 +133,12 @@ npx @catwithoutear/agent-harness-core harness-project \
   --clients codex \
   --content skills \
   --skill-categories third-party
+
+npx @catwithoutear/agent-harness-core harness-project \
+  --target /path/to/repo \
+  --clients codex \
+  --content skills \
+  --skill-categories meta
 ```
 
 Install only selected third-party skills:
