@@ -53,10 +53,14 @@ import { measureCoreSkillPromptSurface } from "../lib/core-skill-prompt-surface.
 // extracting examples/recipes in show-me and stacked-branch-workflow (offset
 // slightly by ask-harness meta routing, handoff-checkpoint, and visual checks)
 // ratchets all four baselines downward.
+// Proactive cross-surface review checks add 2050 chars to default-loaded
+// `multi-lens-review/SKILL.md` (four trigger-gated checks, triggered check
+// notes without N/A boilerplate, and Re-review sweep) and 743 chars to the
+// on-demand `reviewer.md` role contract (+2793 package chars total).
 const BASELINES = Object.freeze({
   alwaysOnCoreSkillDescriptionChars: 4054,
-  defaultLoadedCoreSkillChars: 132367,
-  coreSkillPackageChars: 577999,
+  defaultLoadedCoreSkillChars: 134417,
+  coreSkillPackageChars: 580792,
   maxSingleCoreSkillChars: 11128
 });
 

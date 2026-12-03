@@ -1701,4 +1701,51 @@ export async function run(test) {
       );
     }
   });
+
+  await test("multi-lens review and reviewer contract encode proactive cross-surface checks without project leakage", () => {
+    const multiLens = fs.readFileSync(
+      path.join(packageRoot, "skills/review/multi-lens-review/SKILL.md"),
+      "utf8"
+    );
+    const reviewer = fs.readFileSync(
+      path.join(packageRoot, "skills/workflow/workflow-control/references/role-contracts/reviewer.md"),
+      "utf8"
+    );
+    const normMultiLens = multiLens.replace(/\s+/g, " ");
+    const normReviewer = reviewer.replace(/\s+/g, " ");
+
+    for (const marker of [
+      "### Proactive Cross-Surface Checks",
+      "Newly consumed fields (producer lifecycle check)",
+      "including unchanged producer lines",
+      "Shared invariants (all-writer and double-write sweep)",
+      "bypassed sibling paths",
+      "stacked double writes",
+      "Defensive comments (comment-to-contract check)",
+      "Post-fix same-pattern sweep",
+      "Triggered check notes",
+      "Omit untriggered items instead of adding `N/A` boilerplate",
+      "run a proactive same-pattern sweep across the complete task diff"
+    ]) {
+      assert(normMultiLens.includes(marker), `multi-lens-review missing proactive check marker: ${marker}`);
+    }
+
+    for (const marker of [
+      "trace upstream producers across early-failure and skip exits",
+      "check all writers in the owning module for bypassed sibling paths and upstream stacked double writes",
+      "Question defensive comments that enforce lifetime, concurrency, or immutability by convention",
+      "sweep the complete task diff for equivalent occurrences proactively",
+      "concise triggered check notes"
+    ]) {
+      assert(normReviewer.includes(marker), `reviewer role contract missing proactive check marker: ${marker}`);
+    }
+
+    for (const text of [multiLens, reviewer]) {
+      assert.doesNotMatch(
+        text,
+        /DBackup|dbackup2|cnware|Job_Result|Mount_Executor|ACE_ERROR|json_spirit|merge_vm_entries/i,
+        "core review guidance must stay project-agnostic"
+      );
+    }
+  });
 }

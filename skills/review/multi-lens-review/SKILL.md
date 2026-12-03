@@ -35,6 +35,37 @@ interactive hunk review.
 6. State scope, material limitations and validation reviewed or executed.
    Respect project restrictions on builds, tests, lint and CI.
 
+### Proactive Cross-Surface Checks
+
+Do not restrict inspection to edited lines. When the diff hits any trigger
+below, perform the check proactively before concluding:
+
+- **Newly consumed fields (producer lifecycle check):** If the diff newly
+  reads, persists, or surfaces a field, trace its upstream producers across
+  success, pre-initialization failure, mid-operation failure, and skip exits —
+  including unchanged producer lines where a previously unused field is now
+  activated or lacks fallback symmetry with neighboring fields.
+- **Shared invariants (all-writer and double-write sweep):** If the diff
+  changes a shared state, persistence, or publication invariant, search the
+  owning module for every writer to that target to catch both bypassed sibling
+  paths (missing updates) and upstream call sites that still write the same
+  key or side effect (stacked double writes).
+- **Defensive comments (comment-to-contract check):** If the diff relies on
+  prose comments to keep callers safe (for example, "single-threaded today",
+  "caller must not mutate", or "reference stays valid outside the lock"),
+  check whether a tighter signature, immutability qualifier, value copy, or
+  narrower scope can enforce the invariant structurally.
+- **Post-fix same-pattern sweep:** After fixing or reviewing any pattern-level
+  issue (error diagnostics, unused imports/includes, null or error checks,
+  helper consolidation, or duplicate writes), sweep the complete task diff for
+  equivalent occurrences proactively rather than waiting for a reviewer to
+  flag "same as above".
+
+**Triggered check notes:** Only when one of these triggers fires on the diff,
+add a brief one-line verification note per triggered check in the review
+summary (naming the searched symbol/target and outcome). Omit untriggered
+items instead of adding `N/A` boilerplate.
+
 Ordinary review uses current source and accurate locations without mandatory
 snapshots, source-read receipts, coverage-verifier dispatch or formal gates.
 A structured report, re-review, a fresh perspective or the word "deep" alone
@@ -97,9 +128,12 @@ synthesize it with intent-aware review rather than infer requirement compliance.
 
 Recheck previous findings against the current target and their actual trigger.
 State whether each material finding is resolved, open, superseded, deferred or
-withdrawn, then inspect risks introduced by the fix. Preserve explicit owner
-withdrawals and deferrals. Use the existing report or authorized record;
-ordinary re-review requires no new packet or formal protocol.
+withdrawn, then inspect risks introduced by the fix. For any pattern-level fix
+applied in this round, run a proactive same-pattern sweep across the complete
+task diff (not only the file named in the prior comment) and record the sweep
+outcome concisely. Preserve explicit owner withdrawals and deferrals. Use the
+existing report or authorized record; ordinary re-review requires no new packet
+or formal protocol.
 For formal gates or MR disposition state, follow `review-packet-gate`.
 
 ## Example Synthesis
