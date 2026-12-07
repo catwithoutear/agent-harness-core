@@ -466,6 +466,23 @@ export async function run(test) {
     assert.match(discuss, /discussions\/<discussion-id>\/notes/);
     assert.match(discuss, /"resolved":true/);
     assert.match(discuss, /explicit mutation authorization/);
+    const normDiscuss = normalize(discuss);
+    assert(normDiscuss.includes("### Reply Style And Draft Approval"));
+    assert(normDiscuss.includes("natural engineer's voice"));
+    assert(normDiscuss.includes("present it for user approval before posting"));
+
+    const mrDescription = normalize(
+      fs.readFileSync(path.join(packageRoot, "skills", "third-party", "glab-mr-description", "SKILL.md"), "utf8")
+    );
+    for (const marker of [
+      "Verify any claimed mechanism or failure behavior",
+      "actual callee implementation",
+      "per-case unit-test listings",
+      "unsubmitted local test suites as MR test coverage",
+      "Compare the existing MR description against the current MR diff and commit messages"
+    ]) {
+      assert(mrDescription.includes(marker), `glab-mr-description missing marker: ${marker}`);
+    }
   });
 
   await test("workflow assets route one review-run protocol and separate gates", () => {
@@ -1725,16 +1742,21 @@ export async function run(test) {
       "Post-fix same-pattern sweep",
       "Triggered check notes",
       "Omit untriggered items instead of adding `N/A` boilerplate",
-      "run a proactive same-pattern sweep across the complete task diff"
+      "run a proactive same-pattern sweep across the complete task diff",
+      "tightens consumer validation on an existing field",
+      "### Verifying And Applying External Review Comments",
+      "does not silently regress a previously accepted requirement or diagnostic contract",
+      "Audit local `suggestion` scope and sibling symmetry"
     ]) {
       assert(normMultiLens.includes(marker), `multi-lens-review missing proactive check marker: ${marker}`);
     }
 
     for (const marker of [
-      "trace upstream producers across early-failure and skip exits",
+      "or tightens consumer validation, trace upstream producers across early-failure and skip exits",
       "check all writers in the owning module for bypassed sibling paths and upstream stacked double writes",
       "Question defensive comments that enforce lifetime, concurrency, or immutability by convention",
       "sweep the complete task diff for equivalent occurrences proactively",
+      "check sibling-field guard/fallback symmetry and guard against regressing earlier accepted MR requirements",
       "concise triggered check notes"
     ]) {
       assert(normReviewer.includes(marker), `reviewer role contract missing proactive check marker: ${marker}`);

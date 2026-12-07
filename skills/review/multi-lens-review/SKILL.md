@@ -41,10 +41,11 @@ Do not restrict inspection to edited lines. When the diff hits any trigger
 below, perform the check proactively before concluding:
 
 - **Newly consumed fields (producer lifecycle check):** If the diff newly
-  reads, persists, or surfaces a field, trace its upstream producers across
-  success, pre-initialization failure, mid-operation failure, and skip exits —
-  including unchanged producer lines where a previously unused field is now
-  activated or lacks fallback symmetry with neighboring fields.
+  reads, persists, or surfaces a field—or tightens consumer validation on an
+  existing field—trace its upstream producers across success, pre-initialization
+  failure, mid-operation failure, and skip exits, including unchanged producer
+  lines where a previously unused field is activated, lacks fallback symmetry,
+  or could degrade into silent record drops.
 - **Shared invariants (all-writer and double-write sweep):** If the diff
   changes a shared state, persistence, or publication invariant, search the
   owning module for every writer to that target to catch both bypassed sibling
@@ -135,6 +136,20 @@ outcome concisely. Preserve explicit owner withdrawals and deferrals. Use the
 existing report or authorized record; ordinary re-review requires no new packet
 or formal protocol.
 For formal gates or MR disposition state, follow `review-packet-gate`.
+
+### Verifying And Applying External Review Comments
+
+When asked to verify or apply findings from human reviewers or another AI
+(including inline `suggestion` blocks):
+
+- **Check premise, scope, and prior decisions:** Verify factual claims against
+  current source, distinguish new regressions from pre-existing behavior, and
+  check earlier MR discussions so adopting a new suggestion does not silently
+  regress a previously accepted requirement or diagnostic contract.
+- **Audit local `suggestion` scope and sibling symmetry:** Do not copy a narrow
+  condition or single-line guard blindly; inspect sibling fields and dereferences
+  of the same handle in the surrounding block to keep guards and fallbacks
+  symmetric and verify that other modes or branches do not lose valid values.
 
 ## Example Synthesis
 

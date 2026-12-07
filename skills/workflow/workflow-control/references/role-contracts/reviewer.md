@@ -93,7 +93,8 @@ findings. Do not infer runtime success from compilation or unrelated tests.
 1. Establish target identity, scope, applicable rules, and available intent.
 2. Map the changed behavior boundary, state transitions, side effects, failure
    paths, and affected consumers. When the diff newly consumes or surfaces a
-   field, trace upstream producers across early-failure and skip exits
+   field, or tightens consumer validation, trace upstream producers across
+   early-failure and skip exits
    (including unchanged lines). When changing a shared state or publication
    invariant, check all writers in the owning module for bypassed sibling paths
    and upstream stacked double writes.
@@ -103,7 +104,10 @@ findings. Do not infer runtime success from compilation or unrelated tests.
    convention when a tighter signature or value boundary can enforce it.
 4. Check normal behavior, a material failure path, and an integration edge when
    they are relevant and observable. On re-review or after pattern-level fixes,
-   sweep the complete task diff for equivalent occurrences proactively.
+   sweep the complete task diff for equivalent occurrences proactively; when
+   reviewing fixes adopted from external comments or inline suggestions, also
+   check sibling-field guard/fallback symmetry and guard against regressing
+   earlier accepted MR requirements.
 5. Inspect tests for the new or changed behavior, especially boundary, failure,
    rollback, recovery, and regression cases.
 6. Assign severity from user or system impact, likelihood, and blast radius.
