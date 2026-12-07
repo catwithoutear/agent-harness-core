@@ -235,6 +235,17 @@ false finding, reply in the original inline discussion with type, API, call
 path, or build evidence; do not hide the disproof in a summary comment. Never
 reply or resolve without explicit mutation authorization.
 
+### Reply Style And Draft Approval
+
+- Once reply authority is granted and a finding is accepted with nothing left to
+  discuss, post a brief confirmation after verifying and pushing the fix (for
+  example, `已修改` or `已补单元测试`, or a short equivalent in the MR's
+  language). Do not post multi-paragraph recaps.
+- When a thread needs a question, clarification, or disagreement, draft the core
+  reply in 1–2 concise sentences in a natural engineer's voice—plain, direct,
+  and free of AI-sounding filler or boilerplate—and present it for user approval
+  before posting.
+
 ## Multi-Comment Batching
 
 Prepare all payloads first, then post. Use parallel Bash calls for speed:

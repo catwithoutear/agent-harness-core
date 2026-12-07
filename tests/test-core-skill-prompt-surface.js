@@ -57,10 +57,13 @@ import { measureCoreSkillPromptSurface } from "../lib/core-skill-prompt-surface.
 // `multi-lens-review/SKILL.md` (four trigger-gated checks, triggered check
 // notes without N/A boilerplate, and Re-review sweep) and 743 chars to the
 // on-demand `reviewer.md` role contract (+2793 package chars total).
+// External review verification and tightened-validation producer checks add
+// 853 chars to default-loaded `multi-lens-review/SKILL.md` and 232 chars to
+// the on-demand `reviewer.md` role contract (+1085 package chars total).
 const BASELINES = Object.freeze({
   alwaysOnCoreSkillDescriptionChars: 4054,
-  defaultLoadedCoreSkillChars: 134417,
-  coreSkillPackageChars: 580792,
+  defaultLoadedCoreSkillChars: 135270,
+  coreSkillPackageChars: 581877,
   maxSingleCoreSkillChars: 11128
 });
 

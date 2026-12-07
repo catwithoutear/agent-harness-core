@@ -15,7 +15,10 @@ the MR description, not review discussions or inline comments.
    diff. For a draft without an MR, use the intended branch range.
 2. Read the relevant changes and their affected callers before describing
    behavior or shared-library impact. For a stacked MR, describe only this
-   layer's changes against its immediate target, not the whole stack.
+   layer's changes against its immediate target, not the whole stack. Verify any
+   claimed mechanism or failure behavior (such as how a callee, converter, or
+   storage helper handles invalid input) against the actual callee
+   implementation instead of assuming from names or earlier notes.
 3. Read actual test results for the described revision. Identify the tested
    environment or CI job, scenarios, outcome, and any coverage limits.
    A successful build-only job is not test evidence. Do not carry forward a
@@ -56,6 +59,9 @@ available and include material coverage limits beside the result.
 - Write concise, clear, natural sentences that reviewers can understand on the
   first reading. Do not coin terms or abbreviations. Use established project
   or common technical terms only where needed; otherwise use ordinary wording.
+- Keep `变更` and `验证` at behavior and scenario level rather than low-level
+  implementation details or per-case unit-test listings, and do not cite
+  unsubmitted local test suites as MR test coverage.
 - Never include skill names, skill invocation or execution details, or
   `.changes` paths, tasks, reviews, or workflow records in the MR description.
   These are preparation material only.
@@ -97,7 +103,9 @@ empty headings, placeholders, or `无`/`不适用` filler in the finished text.
   permission to publish the description or change branch/stack state.
 - For authorized GitLab reads or updates, use the `glab` skill for connection
   and command handling. Recheck MR identity and head before writing; if the
-  head changed, refresh the description and validation claims first. Preserve
+  head changed, refresh the description and validation claims first. Compare
+  the existing MR description against the current MR diff and commit messages
+  to remove explanations invalidated by amends or disproved assumptions. Preserve
   required repository metadata and user-authored content outside the rewrite
   scope. Pass multiline Markdown through a file or structured payload, then
   read back the exact description to verify it was stored correctly.
