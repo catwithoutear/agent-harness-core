@@ -67,6 +67,10 @@ git worktree add .worktree/<type>/<topic> -b <type>/<topic> origin/main
 - One worktree per task branch.
 - Do not reuse a dirty worktree for a different task.
 - Do not run two unrelated tasks in the same worktree.
+- Read repository rules, instructions, and docs (for example `AGENTS.md`,
+  `docs/`, and rule files) from the **target worktree**, never from the main
+  checkout, which may lag behind the remote integration branch and hold
+  outdated rules.
 - Run the verification commands below inside the task worktree.
 
 When the work cannot land as one reviewable patch, stack branches in order
