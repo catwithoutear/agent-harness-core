@@ -25,6 +25,12 @@ add abstractions, state, checks, dependencies, or tests only for current
 requirements or supported failure paths. Compare solutions by clarity,
 maintenance, operation, and verification cost, not line count alone.
 
+Separate the underlying goal from assumed means, preferences, and historical
+conventions; surface false premises or goal-means conflicts without widening
+scope unilaterally. Questioning an existing design does not justify rebuilding
+it: proven practices and working implementations remain valid evidence, and
+replacing them requires a clear net benefit.
+
 ## 3. Base Conclusions on Evidence
 
 Verify consequential or changeable claims against current sources; distinguish
