@@ -101,7 +101,13 @@ findings. Do not infer runtime success from compilation or unrelated tests.
 3. Compare the implementation with accepted requirements, repository patterns,
    public and internal contracts, and compatibility invariants. Question
    defensive comments that enforce lifetime, concurrency, or immutability by
-   convention when a tighter signature or value boundary can enforce it.
+   convention when a tighter signature or value boundary can enforce it. When a
+   high-fan-in shared core file accumulates a new sub-state-machine or
+   substantial net growth (~150-200 net lines trigger), or when modified files
+   duplicate a non-trivial state machine, evaluate collaborator extraction by
+   responsibility boundary rather than line count alone. Audit non-obvious
+   incidental diffs outside the primary goal so they are reverted, separated
+   into an independent prerequisite change, or explicitly justified.
 4. Check normal behavior, a material failure path, and an integration edge when
    they are relevant and observable. On re-review or after pattern-level fixes,
    sweep the complete task diff for equivalent occurrences proactively; when
