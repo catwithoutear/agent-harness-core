@@ -479,7 +479,10 @@ export async function run(test) {
       "actual callee implementation",
       "per-case unit-test listings",
       "unsubmitted local test suites as MR test coverage",
-      "Compare the existing MR description against the current MR diff and commit messages"
+      "Compare the existing MR description against the current MR diff and commit messages",
+      "Keep MR title language separate from description body language",
+      "writing a Chinese description body does not authorize a Chinese MR title",
+      "target repository's MR/commit title language and format rules"
     ]) {
       assert(mrDescription.includes(marker), `glab-mr-description missing marker: ${marker}`);
     }
@@ -1746,7 +1749,12 @@ export async function run(test) {
       "tightens consumer validation on an existing field",
       "### Verifying And Applying External Review Comments",
       "does not silently regress a previously accepted requirement or diagnostic contract",
-      "Audit local `suggestion` scope and sibling symmetry"
+      "Audit local `suggestion` scope and sibling symmetry",
+      "Core-file blast-radius & responsibility creep",
+      "~150-200 net lines as a review trigger, not a mechanical split rule",
+      "Cross-file structural duplication",
+      "Surprise-diff / incidental change audit",
+      "covers the mergeability triggers in `Proactive Cross-Surface Checks`"
     ]) {
       assert(normMultiLens.includes(marker), `multi-lens-review missing proactive check marker: ${marker}`);
     }
@@ -1755,6 +1763,9 @@ export async function run(test) {
       "or tightens consumer validation, trace upstream producers across early-failure and skip exits",
       "check all writers in the owning module for bypassed sibling paths and upstream stacked double writes",
       "Question defensive comments that enforce lifetime, concurrency, or immutability by convention",
+      "high-fan-in shared core file accumulates a new sub-state-machine or substantial net growth (~150-200 net lines trigger)",
+      "evaluate collaborator extraction by responsibility boundary rather than line count alone",
+      "Audit non-obvious incidental diffs outside the primary goal",
       "sweep the complete task diff for equivalent occurrences proactively",
       "check sibling-field guard/fallback symmetry and guard against regressing earlier accepted MR requirements",
       "concise triggered check notes"
@@ -1762,10 +1773,35 @@ export async function run(test) {
       assert(normReviewer.includes(marker), `reviewer role contract missing proactive check marker: ${marker}`);
     }
 
-    for (const text of [multiLens, reviewer]) {
+    const designReview = fs.readFileSync(
+      path.join(packageRoot, "skills/review/multi-lens-design-review/SKILL.md"),
+      "utf8"
+    );
+    const planningReviewer = fs.readFileSync(
+      path.join(packageRoot, "skills/workflow/workflow-control/references/role-contracts/planning-reviewer.md"),
+      "utf8"
+    );
+    const normDesignReview = designReview.replace(/\s+/g, " ");
+    const normPlanningReviewer = planningReviewer.replace(/\s+/g, " ");
+
+    for (const marker of [
+      "new sub-state-machines or mirrored control flow across sibling components should live in a focused collaborator behind thin hooks instead of bloating a high-fan-in core file",
+      "inlines a large sub-state-machine into a high-fan-in core class or duplicates the same control flow across sibling components without evaluating collaborator extraction against CQ-01/CQ-10"
+    ]) {
+      assert(normDesignReview.includes(marker), `multi-lens-design-review missing mergeability marker: ${marker}`);
+    }
+
+    for (const marker of [
+      "adds a new sub-state-machine or substantial new responsibility to a high-fan-in core file",
+      "collaborator extraction behind thin hooks was explicitly evaluated by responsibility boundary (CQ-01/CQ-10)"
+    ]) {
+      assert(normPlanningReviewer.includes(marker), `planning-reviewer missing mergeability marker: ${marker}`);
+    }
+
+    for (const text of [multiLens, reviewer, designReview, planningReviewer]) {
       assert.doesNotMatch(
         text,
-        /DBackup|dbackup2|cnware|Job_Result|Mount_Executor|ACE_ERROR|json_spirit|merge_vm_entries/i,
+        /DBackup|dbackup2|cnware|Job_Result|Mount_Executor|ACE_ERROR|ACE_INLINE|ACE_SYNCH|json_spirit|merge_vm_entries|cppstyle|cspell|std::unique_ptr/i,
         "core review guidance must stay project-agnostic"
       );
     }

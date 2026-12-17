@@ -122,7 +122,10 @@ decisions that constrain implementation.
 Check that subsystem and module boundaries are distinct when needed; dependency
 direction is explicit; public contracts, ownership, lifecycle, state, failure,
 rollback, migration, concurrency, and idempotency are covered or marked
-`N/A - <reason>`.
+`N/A - <reason>`. When a design adds a new sub-state-machine or substantial new
+responsibility to a high-fan-in core file, or mirrors non-trivial control flow
+across sibling components, check that collaborator extraction behind thin hooks
+was explicitly evaluated by responsibility boundary (CQ-01/CQ-10).
 
 ### Implementation Design
 

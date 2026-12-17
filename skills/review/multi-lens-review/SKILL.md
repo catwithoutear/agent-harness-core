@@ -61,6 +61,24 @@ below, perform the check proactively before concluding:
   helper consolidation, or duplicate writes), sweep the complete task diff for
   equivalent occurrences proactively rather than waiting for a reviewer to
   flag "same as above".
+- **Core-file blast-radius & responsibility creep:** When a diff adds a
+  self-contained sub-state-machine, independent lifecycle, or substantial net
+  growth (~150-200 net lines as a review trigger, not a mechanical split rule)
+  to a high-fan-in shared core file (central server, base handler, or shared
+  library hub), evaluate extracting a cohesive collaborator mounted via thin
+  hooks versus keeping it inline, judging by responsibility boundaries and
+  maintenance cost rather than line count alone.
+- **Cross-file structural duplication:** Compare modified files across the
+  complete task diff; when two or more components mirror the same non-trivial
+  state machine or control flow, evaluate extracting a shared component before
+  declaring ready (or document the concrete reason sharing would couple
+  unrelated lifecycles).
+- **Surprise-diff / incidental change audit:** Audit every non-obvious
+  incidental edit outside the primary goal (for example, macro/keyword swaps,
+  concurrency-policy changes, or unrelated signature/header touches). Revert
+  unnecessary edits, move separable cleanup to an independent prerequisite
+  change/MR consistent with repository commit policy, or explicitly justify the
+  concrete trigger in the commit/handoff summary.
 
 **Triggered check notes:** Only when one of these triggers fires on the diff,
 add a brief one-line verification note per triggered check in the review
@@ -117,6 +135,9 @@ opportunity without being a runtime defect.
 Use bounded reviewer or specialist passes only when needed. One pass may cover
 several concerns; ordinary review requires no fixed role count or coverage
 verifier. The coordinator synthesizes evidence rather than votes.
+For non-trivial multi-file or swarm changes, do not restrict review to design
+conformance and functional correctness alone; ensure the review or a bounded
+`simplify` pass covers the mergeability triggers in `Proactive Cross-Surface Checks`.
 
 For a fresh outside perspective provide neutral background, goal, exact target,
 constraints and relevant context. Do not supply expected findings, suspected

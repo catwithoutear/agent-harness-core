@@ -91,7 +91,9 @@ Design-review investigation prompts; select depth by relevance and risk:
   direction, compatibility, and non-goals.
 - `topology_readiness`: subsystem boundaries, module boundaries, directory/file
   mapping, class responsibility tables, lifecycle diagrams, sequence diagrams,
-  and dependency constraints that must guide implementation.
+  dependency constraints, and whether new sub-state-machines or mirrored
+  control flow across sibling components should live in a focused collaborator
+  behind thin hooks instead of bloating a high-fan-in core file.
 - `control_lifecycle`: state transitions, lifecycle ownership, retry,
   idempotency, concurrency, cleanup, and feedback loops.
 - `failure_recovery`: failure modes, rollback, partial failure, migration,
@@ -174,6 +176,9 @@ module and that simplification is explicit.
 
 - Accepting a solution design whose requirements never state why the work is
   needed or what observable success looks like.
+- Freezing a design that inlines a large sub-state-machine into a high-fan-in
+  core class or duplicates the same control flow across sibling components
+  without evaluating collaborator extraction against CQ-01/CQ-10.
 - Freezing a design because it is well written but not implementable.
 - Treating missing code anchors as a prose-quality issue rather than a
   readiness issue.

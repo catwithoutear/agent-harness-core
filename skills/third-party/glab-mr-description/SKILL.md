@@ -38,6 +38,11 @@ Use the following Chinese headings for a Chinese request. Adapt the language
 when explicitly requested, preserving the same section meanings. Include only
 applicable sections, in this order:
 
+Keep MR title language separate from description body language: writing a
+Chinese description body does not authorize a Chinese MR title. Follow the
+target repository's MR/commit title language and format rules when creating or
+updating an MR.
+
 | Section | Content | When to include |
 |---|---|---|
 | `变更` | What this MR changes and the resulting behavior. | Always. |
