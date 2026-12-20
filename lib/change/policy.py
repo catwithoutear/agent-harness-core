@@ -68,17 +68,14 @@ ARTIFACTS = {
     "timeline-event": ArtifactPolicy(
         "timeline-event",
         naming="timeline/<yyyy-mm-dd>-<nnn>-<kebab-slug>.md",
-        template="templates/changes/timeline/timeline-event.md",
     ),
     "review-round": ArtifactPolicy(
         "review-round",
         naming="reviews/<target>-r<nn>.md",
-        template="templates/changes/reviews/review-round.md",
     ),
     "task-slice": ArtifactPolicy(
         "task-slice",
         naming="tasks/slice-<nnn>-<kebab-slug>.md",
-        template="templates/changes/tasks/task-slice.md",
     ),
     "decision-index": ArtifactPolicy("decision-index", naming="decisions/README.md"),
     "timeline-index": ArtifactPolicy("timeline-index", naming="timeline/README.md"),
@@ -93,41 +90,6 @@ ARTIFACTS = {
         naming="implementation-design/<area>.md",
     ),
     "delta-spec": ArtifactPolicy("delta-spec", naming="specs/<capability>.md"),
-    "memory-index": ArtifactPolicy(
-        "memory-index",
-        allowed_statuses=("verified", "superseded"),
-        naming=".memory/INDEX.md",
-    ),
-    "memory-language": ArtifactPolicy(
-        "memory-language",
-        required_fields=("artifact", "status", "tags", "last_verified", "source_revision"),
-        allowed_statuses=("verified", "superseded"),
-        naming=".memory/language.md",
-    ),
-    "memory-subsystem": ArtifactPolicy(
-        "memory-subsystem",
-        required_fields=("artifact", "status", "tags", "last_verified", "source_revision"),
-        allowed_statuses=("verified", "superseded"),
-        naming=".memory/subsystems/<slug>.md",
-    ),
-    "memory-map": ArtifactPolicy(
-        "memory-map",
-        required_fields=("artifact", "status", "tags", "last_verified", "source_revision"),
-        allowed_statuses=("verified", "superseded"),
-        naming=".memory/maps/<slug>.md",
-    ),
-    "memory-pattern": ArtifactPolicy(
-        "memory-pattern",
-        required_fields=("artifact", "status", "tags", "last_verified", "source_revision"),
-        allowed_statuses=("verified", "superseded"),
-        naming=".memory/patterns/<slug>.md",
-    ),
-    "memory-decision": ArtifactPolicy(
-        "memory-decision",
-        required_fields=("artifact", "status", "tags", "last_verified", "source_revision"),
-        allowed_statuses=("verified", "superseded"),
-        naming=".memory/decisions/<slug>.md",
-    ),
 }
 
 CHANGE_CHILD_DIRECTORIES = {
@@ -161,24 +123,10 @@ CHANGE_CHILD_DIRECTORIES = {
     },
 }
 
-JSON_EVIDENCE_DIRECTORIES = {
-    "review-runs": {
-        "pattern": "review-runs/<run-id>/",
-        "run_id_regex": r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
-        "record_schema": "schemas/review-run.schema.json",
-        "ownership": "review-run protocol and coordinator",
-    },
-}
-
 TAG_REGISTRIES = {
     "task": {
         "file": "README.md",
         "heading": "Task Tag Registry",
-        "columns": ("tag", "description"),
-    },
-    "memory": {
-        "file": ".memory/INDEX.md",
-        "heading": "Memory Tag Registry",
         "columns": ("tag", "description"),
     },
 }
@@ -190,13 +138,10 @@ COMMANDS = {
     "assign_slice": "harness-change-doc assign-slice <change> --slice <slice>",
     "init": "harness-change-doc init <change> --json",
     "index": "harness-change-doc index",
-    "memory_index": "harness-change-doc memory-index --json",
     "add_implementation_design": "harness-change-doc add-implementation-design",
     "add_review": "harness-change-doc add-review",
     "relation": 'harness-change-doc relation <change> --target <change-id> --type <type> --reason "..."',
-    "init_review_run": "harness-change-doc init-review-run <change> --run-id <request-id> --json",
     "migrate": "harness-change-doc migrate --dry-run",
-    "memory_retrofit": "harness-change-doc memory-retrofit --dry-run",
 }
 
 # Short instruction block that accompanies the `## Change Relations` table. The
@@ -299,9 +244,6 @@ def projection_policy() -> dict:
                 "filename_regex": value["filename_regex"],
             }
             for name, value in sorted(CHANGE_CHILD_DIRECTORIES.items())
-        },
-        "json_evidence_directories": {
-            name: dict(value) for name, value in sorted(JSON_EVIDENCE_DIRECTORIES.items())
         },
         "commands": dict(sorted(COMMANDS.items())),
     }
