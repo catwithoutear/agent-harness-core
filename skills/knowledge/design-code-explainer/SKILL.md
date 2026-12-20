@@ -152,9 +152,8 @@ Bad report block:
   HTML diagram is needed; follow its SKILL.md.
 - Use `mermaid-diagrams` (opt-in) for Mermaid source rendering, themes, or
   batch conversion.
-- Use `multi-lens-design-review` when the goal is design correctness or
-  readiness review.
-- Use `multi-lens-review` when the goal is bug/risk findings on code or diffs.
+- Use `harness-review` (with `reviewer`) when the goal is design readiness or
+  bug/risk findings on code or diffs.
 
 ## Anti-Patterns
 

@@ -39,66 +39,36 @@ may own its own filtering and migration; use its documented deployer and
 verify the installed Core/overlay runtime, without a source override, when
 that is an actual shipped capability.
 
-## Existing Native Roles
+## Supported Clients & Shared Role Layer
 
-ZCode uses `harness-native-roles` outside the generic projector's client list.
-DSH has no host bundle; see [DSH Delegation](#dsh-delegation) below.
-Confirm the installed loader consumes the shared skill root before projecting
-skills through Codex. Do not invent `--clients zcode`, `--clients dsh`, or a
-`.dsh/agents` directory.
-
-Resolve ZCode's actual Desktop global agents directory before applying:
-
-```bash
-node <core-root>/bin/harness-native-roles.js \
-  --client zcode --agents-dir <existing-global-agents> \
-  --dry-run --json > <reviewed-plan.json>
-
-node <core-root>/bin/harness-native-roles.js \
-  --client zcode --agents-dir <existing-global-agents> \
-  --from-plan <reviewed-plan.json> --json
-
-node <core-root>/bin/harness-native-roles.js \
-  --client zcode --agents-dir <existing-global-agents> --verify --json
-```
-
-Read native definitions before accepting the plan; names alone do not establish
-ownership. Stale plans and unknown formats fail before writing. Metadata is
-preserved except canonical name/description and role body. Inspect partial
-`changed`, `failed`, `remaining` and `backups` before retry/recovery. After verify,
-a fresh dry-run should show empty `changed_roles`. Loading requires a new
-session; the tool does not restart a client.
+Core registers two projection clients: `codex` and `antigravity`. Invalid or
+removed client/content names fail closed. `--content subagents` renders
+client-native agents (`.codex/agents/<name>.toml`,
+`.agents/antigravity/agents/<name>.md`) and materializes the shared Markdown
+role layer at `.agents/roles/<name>.md` (global: `~/.agents/roles/<name>.md`).
 
 ## DSH Delegation
 
-Core ships no DSH host plugin. The `harness-roles` bundle, its `subagent_<role>`
-tools and the package `main`/`dsh` entry points were removed in 2.0.0, because a
-role contract handed to the host's native subagent facility needs no
-registration.
+Core ships no DSH host plugin and requires no `.dsh/agents` directory. DSH
+consumes shared `.rules/`, `.agents/skills/`, and opens role definitions from
+`.agents/roles/<role>.md` (fallback `~/.agents/roles/<role>.md`) before passing
+them to its native `subagent` facility.
 
-Deploy roles by projecting the client files that client actually reads, then let
-the session open the contract on demand:
+For a DSH-only workspace, materialize the shared roots via Codex projection:
 
 ```bash
-node bin/harness-project.js --target <client-root> --clients codex --content subagents --json
+node bin/harness-project.js \
+  --target <client-root> \
+  --clients codex \
+  --content rules,templates,skills,subagents \
+  --conflict overwrite \
+  --json
 ```
-
-The contracts live under
-`skills/workflow/workflow-control/references/role-contracts/`; the workflow skill
-index is what makes them discoverable, so project the skills together with the
-agent files.
-
-Migrating a profile that installed the old bundle: remove the `harness-roles`
-entry and the Core dependency from the profile first, then upgrade Core, so the
-profile never points at deleted entry points. Do not copy canonical personas into
-presets; the contract is opened from its own file.
 
 Verify the selected profile's effective configuration with
 `dsh --profile <profile-name> --dump-config`; protect output that may contain
 private settings. Inventory host and preset tools to exclude duplicate Harness
-roles. In a new or explicitly reloaded session, check role visibility for the lead
-and a teammate, read-only restrictions, leaf/depth behavior and dispatch/output.
-Package checks and configuration dumps do not prove live reload or model behavior.
-If a migration fails, restore the profile snapshot and native dependency state;
-report partial changes and retained recovery artifacts. Never restart services
-as an incidental deployment step.
+roles. In a new or explicitly reloaded session, check role visibility for the
+lead and a teammate, read-only restrictions, leaf/depth behavior, and
+dispatch/output. Package checks and configuration dumps do not prove live reload
+or model behavior. Never restart services as an incidental deployment step.

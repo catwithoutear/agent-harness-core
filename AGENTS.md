@@ -7,9 +7,8 @@ project-agnostic and reusable across target repositories.
 
 - Treat `harness.manifest.json` as the installable asset index and client
   capability contract.
-- Treat `skills/` (including the role contracts under
-  `skills/workflow/workflow-control/references/role-contracts/`), `rules/`,
-  `hooks/intents/`, `commands/`, `templates/`, `lib/`, and `schemas/` as source.
+- Treat `agents/`, `skills/`, `rules/`, `templates/`, `lib/`, and `schemas/` as
+  source.
 - Treat `.agents/`, `.codex/`, `.changes/templates/`, `.rules/`, and
   `.harness/` as projected runtime output when they exist. Do not hand-edit
   projected files.
@@ -29,6 +28,7 @@ reference it by path instead of restating it.
 | Content | Owner |
 |---|---|
 | Normative contracts | `rules/` |
+| Canonical subagent roles | `agents/` |
 | Procedures and execution detail | `skills/` |
 | Executable policy and tooling | `lib/` |
 | Artifact shape | `templates/` |
@@ -84,8 +84,8 @@ Install this repository's own Codex runtime projection from source assets:
 ```bash
 node bin/harness-project.js \
   --target . \
-  --clients codex \
-  --content rules,templates,skills,subagents,hooks \
+  --clients codex,antigravity \
+  --content rules,templates,skills,subagents \
   --conflict overwrite \
   --json
 ```
@@ -99,8 +99,8 @@ Verify the projection:
 ```bash
 node bin/harness-project.js \
   --target . \
-  --clients codex \
-  --content rules,templates,skills,subagents,hooks \
+  --clients codex,antigravity \
+  --content rules,templates,skills,subagents \
   --verify --json
 ```
 
@@ -112,8 +112,8 @@ Run these checks before handoff after changing source assets:
 npm test
 node bin/harness.js manifest --json
 PROJECTION_TARGET="$(mktemp -d)"
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex --content rules,templates,skills,subagents,hooks --conflict overwrite --json
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex --content rules,templates,skills,subagents,hooks --verify --json
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity --content rules,templates,skills,subagents --conflict overwrite --json
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity --content rules,templates,skills,subagents --verify --json
 rm -rf "$PROJECTION_TARGET"
 STATE_ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/.."
 node bin/harness-change-validate.js --state-root "$STATE_ROOT" --change <change-id> --schema "$PWD/schemas/change-workspace.schema.json"

@@ -152,7 +152,7 @@ If an item cannot be answered, report the gap instead of the claim.
 ## Integration Points
 
 - Feed validation targets into `change-planner` task slices.
-- Feed executed evidence into `review-packet-gate`.
+- Feed executed evidence into `harness-review`.
 - Re-run after implementation fixes or review-driven replanning.
 - Use `change-workspace-operator` for artifact validation commands in
   repositories that provide regulated change tooling.

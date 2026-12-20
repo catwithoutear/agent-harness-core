@@ -47,13 +47,12 @@ Review:
 - edit permission for review-only or plan-only agents;
 - bash/network access for roles that should only inspect text;
 - ability to commit, publish, resolve comments, or mutate external systems;
-- sandbox and mode settings for Codex/OpenCode/Claude/Pi where present.
+- sandbox and mode settings for Codex/Antigravity where present.
 
 Authority mismatch examples:
 
 - A `reviewer` that can edit files by default.
-- A `planner` that is instructed to implement code.
-- A `repo-mapper` with broad write permissions.
+- A read-only inspection role with broad write permissions.
 - A role that requires runtime probes but has no shell or browser access.
 
 ## D4: Inputs, Context Rules, And Evidence Discipline (15 points)
@@ -114,16 +113,16 @@ Check for:
 | 11-13 | Good client-native metadata and body. |
 | 14-15 | Cross-client projections are semantically aligned while preserving native metadata differences. |
 
-For this prompts repo, check:
+For this harness repo, check:
 
-- Codex uses TOML agent definitions with `name`, `description`, model/sandbox
-  settings, and `developer_instructions`.
-- Claude uses Markdown frontmatter with native fields such as `name`, `description`, model/tools/permission mode when applicable.
-- OpenCode uses Markdown frontmatter with `mode: subagent` and native permission/tool settings.
-- OMP uses lean Markdown frontmatter with role name and description.
-- Pi uses Markdown frontmatter compatible with its subagent extension when
-  present.
-- Shared prompt bodies should be semantically aligned, but frontmatter should remain client-native.
+- Codex uses TOML agent definitions with `name`, `description`, model/effort
+  overrides, and `developer_instructions`.
+- Antigravity uses Markdown frontmatter with `name`, `description`, `subagent`,
+  `mainAgent`, `model`, `commandExecutionPolicy`, and `tools`.
+- Shared role files (`.agents/roles/*.md`) preserve the canonical Markdown
+  frontmatter and body verbatim.
+- Shared prompt bodies should be semantically aligned, while client metadata
+  remains client-native.
 
 ## D8: Practical Dispatch Usability (15 points)
 
@@ -160,7 +159,7 @@ Mentally simulate:
 
 - **Total Score**: X/120 (X%)
 - **Grade**: [A/B/C/D/F]
-- **Client Format**: [Codex/Claude/OpenCode/OMP/Pi/Other]
+- **Client Format**: [Codex/Antigravity/Shared Markdown/Other]
 - **Role Type**: [review/planning/research/implementation/orchestration/etc.]
 - **Readiness**: [Production-ready / Needs targeted revision / Needs redesign]
 - **Verdict**: [one sentence]

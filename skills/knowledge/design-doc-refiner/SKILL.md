@@ -30,7 +30,7 @@ is ready and the trigger applies. Formal task slicing belongs to
    questions.
 3. If the user asks for review-only output, do not rewrite the document. Return
    findings, ambiguity questions, and readiness notes only, or use
-   `multi-lens-design-review` when a formal readiness decision is needed.
+   `harness-review` (with `reviewer`) when a formal readiness decision is needed.
 4. Read `references/output-contract.md` before drafting a rewritten or refined
    document.
 5. Preserve existing terminology unless it is ambiguous; define new terms near
@@ -119,13 +119,13 @@ otherwise review-only:
 - do not silently fix wording or structure,
 - report confirmed blockers, ambiguities, and missing solution contracts,
 - include exact source text that motivated each issue,
-- end with a readiness recommendation or route to `multi-lens-design-review`.
+- end with a readiness recommendation or route to `harness-review`.
 
 ## Relationship To Other Skills
 
 - Use `design-code-explainer` after implementation exists and the goal is to
   map code back to design.
-- Use `multi-lens-design-review` when the goal is readiness review rather than
+- Use `harness-review` when the goal is readiness review rather than
   rewriting or refining.
 - Use `change-planner` for formal task slicing after the solution design and any
   required implementation-design pack are reviewed ready.

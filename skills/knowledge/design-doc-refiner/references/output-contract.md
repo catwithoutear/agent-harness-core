@@ -27,7 +27,7 @@ slices, or readiness gates.
   accepted requirements, existing authorization, or current evidence. Do not
   manufacture a question quota or reopen settled decisions. Unselected options
   and unopened defaults are not approval; pause only dependent work when a user
-  decision is required, following `workflow-control:Continuous Convergence`.
+  decision is required, following `rules/loop-contract.md:Continuous Convergence`.
 - Choose the smallest useful presentation through `show-me` when a visual helps.
   Use HTML when navigation, comparison, or contextual feedback materially helps
   the reader; a short plan can remain Markdown.

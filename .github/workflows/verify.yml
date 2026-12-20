@@ -40,16 +40,16 @@ jobs:
         run: >-
           node bin/harness-project.js
           --target "$RUNNER_TEMP/harness-projection"
-          --clients codex
-          --content rules,templates,skills,subagents,hooks
+          --clients codex,antigravity
+          --content rules,templates,skills,subagents
           --conflict overwrite
           --json
       - name: Verify materialized projection
         run: >-
           node bin/harness-project.js
           --target "$RUNNER_TEMP/harness-projection"
-          --clients codex
-          --content rules,templates,skills,subagents,hooks
+          --clients codex,antigravity
+          --content rules,templates,skills,subagents
           --verify
           --json
 

@@ -1,6 +1,6 @@
 ---
 name: ask-harness
-description: Use when choosing a harness skill, command, prompt, client projection, core-vs-overlay path, or manifest route for agent workflow work.
+description: Use when choosing a harness skill, agent role, client projection, core-vs-overlay path, or manifest route for agent workflow work.
 ---
 
 # Ask Harness
@@ -14,7 +14,7 @@ migration, implementation, or review work starts.
 - User goal and exact wording.
 - Current repository root and whether it is a core source checkout or a
   project-local deployment.
-- Available core skills, overlay skills, commands, agents, hooks, and clients.
+- Available core skills, overlay skills, agents, and clients.
 - Active `.changes` workspace when the request is change-bound.
 - Negative triggers in the manifest, especially domain implementation requests
   that do not need harness routing.
@@ -79,23 +79,30 @@ that lower-level skill explicitly in the recommendation.
 For integration-branch protection, use `commands.branchProtection`
 (`harness-branch-protection`): dry run is the default, `--apply` is an owner
 action that needs an authenticated `gh` with admin rights, and `--check` reports
-drift. For existing ZCode Desktop roles, use `commands.nativeRoles`
-(`harness-native-roles`) for dry-run/verify and reviewed `--from-plan` refresh.
-For DSH, delegate through the host's native subagent facility: open the role
-contract under
-`skills/workflow/workflow-control/references/role-contracts/<role>.md` and pass
-it to the subagent or teammate call. Core ships no DSH host plugin, no
-`subagent_<role>` tools and no `integrations.dsh` entry; do not embed personas
-in presets or resurrect the removed `harness-native-roles --client dsh` route.
-Use `harness-deploy` for migration, backups and verification. Shared `.agents/skills` are projected once
-through Codex when the installed native loader confirms that root. Preserve
-native settings; do not invent generic projector client support or `.dsh/agents`.
+drift. Core registers two projection clients (`codex` and `antigravity`) and
+projects two canonical roles (`reviewer`, `code-worker`) into client-native
+paths plus the shared Markdown role layer (`.agents/roles/<role>.md`, global
+`~/.agents/roles/<role>.md`).
+For DSH, delegate through the host's native subagent facility: open the shared
+role file at `.agents/roles/<role>.md` (fallback `~/.agents/roles/<role>.md`)
+and pass it to the subagent or teammate call. Core ships no DSH host plugin and
+no `integrations.dsh` entry; do not embed personas in presets.
+Use `harness-deploy` for installation, backups and verification. Shared
+`.agents/skills/` and `.agents/roles/` are projected once through Codex when
+the installed native loader confirms those roots. Preserve native settings; do
+not invent generic projector client support or `.dsh/agents`.
+
+For review and questioning routes: use `harness-review` (with `reviewer`) for
+code, diff, design, plan, or re-review passes; use `grill-with-human`,
+`grill-with-docs`, or `grill-with-diff` for interactive interrogation; use
+`architecture-scout`, `diagnose`, `prototype-spike`, and `verification-first`
+for focused evidence gathering.
 
 ## Output
 
 Answer in this shape:
 
-- Recommended entry: skill, command, agent, or hook name.
+- Recommended entry: skill, CLI tool, or agent name.
 - Audience: user or model.
 - Why: the trigger or manifest field that matched.
 - Required context: files, manifest data, or current state needed before use.

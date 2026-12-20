@@ -56,7 +56,7 @@ change before creating the next structured artifact.
 - If a solution decision changes after the pack or task set exists, return to
   solution design and revisit dependent artifacts. Do not hide the change in a
   task slice.
-- New review round: only for a gate, council, re-review, freeze decision, or
+- New review round: only for a readiness review, re-review, freeze decision, or
   other review event that changes the decision state. Run `add-review`, write
   concise findings and the decision, then ensure `reviews/README.md` makes the
   current authoritative round obvious.

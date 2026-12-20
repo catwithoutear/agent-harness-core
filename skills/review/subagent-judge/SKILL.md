@@ -16,7 +16,7 @@ A good subagent has a narrow mission, clear dispatch triggers, explicit inputs, 
 ## Workflow
 
 1. Identify the target subagent file or files and the client format: Codex TOML,
-   Claude Markdown, OpenCode Markdown, OMP Markdown, Pi Markdown, or another
+   Antigravity Markdown, shared Markdown (`.agents/roles/`), or another host
    prompt format.
 2. Read the full subagent prompt and any sibling projections with the same role name.
 3. MANDATORY: read `references/rubric.md` before scoring.

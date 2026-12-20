@@ -45,7 +45,7 @@ scope. Resolve native agent roles separately; names alone do not prove ownership
 | Core source self-hosting | Keep its required local development projection; it is an explicit exception to global-only user deployment. |
 
 Select clients and content explicitly. For a few skills, use `--skills`; do not
-reinstall optional utilities, roles, hooks or full runtimes to ship one skill.
+reinstall optional utilities, roles, or full runtimes to ship one skill.
 Skill-only installation is not a full Harness installation. Reuse an overlay
 deployer's global phase rather than adding a parallel installer or state owner.
 Stopped clients' dedicated copies stay unchanged, but clients consuming a shared
@@ -54,8 +54,7 @@ content, resolve that scope conflict before writing.
 If its supported interface requires a wider pass, disclose that limitation;
 do not invent flags or bypass its managed migration.
 
-For supported CLI sequences, state-root behavior, existing ZCode roles and DSH
- delegation,
+For supported CLI sequences, state-root behavior, and DSH delegation,
 read [references/commands.md](references/commands.md) only when needed.
 
 ## Apply And Verify
@@ -96,10 +95,11 @@ a partially successful deployment as complete.
   deeper nesting. Move authorized historical backups outside those roots;
   never restore an archive directory into a discovery root.
 - Remove a redundant managed project copy only after its package/asset/client/
-  target identity matches its ownership state and its current file hash matches
-  that state's recorded `target_hash`, the retained global definition exists
+  target identity matches its ownership state and its current content hash matches
+  that state's recorded `desired_hash`, the retained global definition exists
   and matches current source/rendering, and that client can actually load it.
-  Use the owner's migration so its state and rollback remain consistent.
+  Use the owner's migration or Core projector retirement cleanup so state and
+  backups remain consistent.
 - Preserve modified, unowned, intentional overrides and unknown-format files.
   Missing or drifting global definitions block removal of dependent local
   copies. Unrelated duplicates found during inventory are reported separately;
