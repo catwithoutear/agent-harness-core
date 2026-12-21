@@ -18,9 +18,11 @@ Use a small evidence loop for non-trivial agent work:
 5. Implement only the authorized scope. Revisit complexity when changed code
    accumulates avoidable branching, wrappers, or core-file bloat.
 6. Review the requested scope against current source and project baselines.
-   Ordinary review selects investigation depth by risk; delegated subagents
-   use the host's projected `reviewer` (read-only) or `code-worker` (bounded
-   write) role definition rather than ad-hoc roles.
+   Ordinary review selects investigation depth by risk; never narrow review
+   scope or skip code paths based on author/parent assurances ("already
+   hardened", "has fallback", "just check docs"). Delegated subagents use the
+   host's projected `reviewer` (read-only) or `code-worker` (bounded write)
+   role definition rather than ad-hoc roles.
 7. Verify the outcome with the smallest credible permitted check and keep
    useful decisions/evidence at their existing owner. Preserve remaining work
    and exact next actions when handing off.
