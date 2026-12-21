@@ -9,9 +9,8 @@ Convert a settled design into executable, reviewable task slices inside the
 active `.changes` workspace. Use this skill after the direction is chosen and
 before coding starts or resumes. When solution design is required, its review
 must be ready. A settled local solution may use a short plan without separate
-design artifacts or a justification for their absence.
-`workflow-control:Required Materials` owns these conditions; planning modes
-describe actions, not review coverage.
+design artifacts or a justification for their absence; planning modes describe
+actions, not review coverage.
 
 Use `change-workspace-operator` for regulated file creation, lookup, reading,
 and validation. This skill decides what the tasks should be; it does not replace
@@ -48,14 +47,27 @@ Start with a compact context packet:
 Resolve missing inputs from current context and source; return
 `NEEDS_USER_DECISION` if the selected behavior or contract remains ambiguous.
 
+## Required Materials
+
+- For local work with a settled solution, identify the goal, affected behavior,
+  and validation in a short plan; the response can suffice. No separate
+  no-design/no-pack justification, context document, or task set is required.
+- When material behavior, ownership, compatibility, or dependency decisions
+  remain unresolved, gather evidence and settle them before dependent
+  implementation. Use design and task artifacts when they resolve those
+  decisions or support coordination; follow explicit project artifact and
+  approval requirements. Preserve existing frozen decisions and record material
+  changes at their owner.
+
 ## Implementation-Design Trigger Rule
 
-Use an implementation-design topology pack when it resolves material ownership,
-dependency order, lifecycle/failure or handoff questions, or applicable project
-policy explicitly requires it (`workflow-control:Implementation-Design Trigger
-Rule`). A local settled plan needs no pack or no-design/no-pack reason. When a
-pack is required, file presence is not readiness evidence; return `NOT_READY`
-until populated and reviewed ready.
+Use an implementation-design topology pack when it resolves material
+cross-subsystem ownership, dependency order, lifecycle/failure behavior, or
+execution handoff questions, or when applicable project policy explicitly
+requires it. Settle upstream decisions before slicing dependent work. A local
+settled plan needs no pack or no-design/no-pack justification. When a pack is
+required, directory or file presence is not readiness evidence; return
+`NOT_READY` until populated and reviewed ready.
 
 ## Planning Admission
 

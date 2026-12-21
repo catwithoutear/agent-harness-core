@@ -44,6 +44,9 @@ export async function run(test) {
     assert.notEqual(verify, -1, "projection job must verify the projection");
     assert.ok(materialize < verify, "materialize must run before verify");
     assert.match(text, /RUNNER_TEMP\/harness-projection/u);
+    assert.match(text, /--clients codex,antigravity/u);
+    assert.match(text, /--content rules,templates,skills,subagents\b/u);
+    assert.doesNotMatch(text, /--content[^\n]*\bhooks\b/u);
   });
 
   await test("change job uses the package schema by absolute path", () => {

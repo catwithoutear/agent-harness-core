@@ -70,9 +70,9 @@ document substantively required or ready.
 - Local settled work needs no pack or separate justification for its absence.
 - Review the populated pack before deriving task slices. Directory presence,
   generated files, and structural validation do not replace that review.
-- During that review, apply `multi-lens-design-review` and its canonical code and
-  architecture design-principles baseline. Use its families as investigation
-  prompts and report material findings; explicit formal coverage still applies.
+- During that review, apply `harness-review` (with `reviewer`) to challenge
+  load-bearing premises, subsystem/module boundaries, failure paths, and
+  necessity before deriving task slices.
 
 ## Readiness Gate
 

@@ -656,38 +656,6 @@ def command_add_review(args) -> int:
     return 0
 
 
-def command_init_review_run(args) -> int:
-    root, _context = resolve_root_or_error(args, args.task)
-    if root is None:
-        return 2
-    target = ensure_change_exists(root, args.task)
-    if target is None:
-        return 2
-    run_id = args.run_id
-    contract = policy.JSON_EVIDENCE_DIRECTORIES["review-runs"]
-    if not run_id or not re.fullmatch(contract["run_id_regex"], run_id):
-        print("ERROR: init-review-run requires a portable --run-id identifier", file=sys.stderr)
-        return 2
-    run_root = target / "review-runs" / run_id
-    if run_root.exists():
-        print(f"ERROR: review run already exists: {run_root}", file=sys.stderr)
-        return 2
-    (run_root / "control" / "revisions").mkdir(parents=True)
-    (run_root / "attempts").mkdir(parents=True)
-    result = {
-        "change_id": args.task,
-        "run_id": run_id,
-        "run_root": run_root.relative_to(target).as_posix(),
-        "schema": contract["record_schema"],
-        "initialized": True,
-    }
-    if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-    else:
-        print(run_root)
-    return 0
-
-
 def command_add_terminology(args) -> int:
     root, _context = resolve_root_or_error(args, args.task)
     if root is None:
@@ -1265,76 +1233,6 @@ def print_json(value) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2))
 
 
-def command_memory_index(args) -> int:
-    root, _context = resolve_root_or_error(args)
-    if root is None:
-        return 2
-    memory_root = root / ".memory"
-    tags = parse_tag_registry(memory_root / "INDEX.md", "Memory Tag Registry")
-    entries = []
-    if memory_root.exists():
-        for path in sorted(p for p in memory_root.rglob("*.md") if p.is_file()):
-            rel_path = path.relative_to(memory_root).as_posix()
-            meta = parse_front_matter(path)
-            entries.append(
-                {
-                    "path": rel_path,
-                    "artifact": meta.get("artifact"),
-                    "status": meta.get("status"),
-                    "tags": meta.get("tags", []),
-                    "last_verified": meta.get("last_verified"),
-                    "source_revision": meta.get("source_revision"),
-                    "description": meta.get("description", ""),
-                }
-            )
-    print(
-        json.dumps(
-            {
-                "memory_root": str(memory_root),
-                "memory_tags": tags,
-                "entries": entries,
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-    )
-    return 0
-
-
-def command_memory_retrofit(args) -> int:
-    root, _context = resolve_root_or_error(args)
-    if root is None:
-        return 2
-    memory_root = root / ".memory"
-    candidates = []
-    if memory_root.exists():
-        for path in sorted(p for p in memory_root.rglob("*.md") if p.is_file()):
-            rel_path = path.relative_to(memory_root).as_posix()
-            meta = parse_front_matter(path)
-            if rel_path == "INDEX.md":
-                continue
-            missing = [
-                field
-                for field in ("artifact", "status", "tags", "last_verified", "source_revision")
-                if field not in meta
-            ]
-            if missing:
-                candidates.append({"path": rel_path, "missing_fields": missing})
-    print(
-        json.dumps(
-            {
-                "mode": "dry-run" if args.dry_run else "plan-only",
-                "date": date.today().isoformat(),
-                "candidates": candidates,
-                "writes": [],
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-    )
-    return 0
-
-
 def command_resolve(args) -> int:
     context = root_context_from_args(args, getattr(args, "change", None))
     if args.json:
@@ -1648,12 +1546,6 @@ def build_parser():
     review_parser.add_argument("--force", action="store_true")
     review_parser.set_defaults(func=command_add_review)
 
-    init_review_run_parser = subparsers.add_parser("init-review-run")
-    init_review_run_parser.add_argument("task")
-    init_review_run_parser.add_argument("--run-id", required=True)
-    init_review_run_parser.add_argument("--json", action="store_true", required=True)
-    init_review_run_parser.set_defaults(func=command_init_review_run)
-
     task_slice_parser = subparsers.add_parser("add-task-slice")
     task_slice_parser.add_argument("task")
     task_slice_parser.add_argument("--slug", required=True)
@@ -1668,14 +1560,6 @@ def build_parser():
     migrate_parser.add_argument("--dry-run", action="store_true")
     migrate_parser.add_argument("--apply", action="store_true")
     migrate_parser.set_defaults(func=command_migrate)
-
-    memory_index_parser = subparsers.add_parser("memory-index")
-    memory_index_parser.add_argument("--json", action="store_true", required=True)
-    memory_index_parser.set_defaults(func=command_memory_index)
-
-    memory_retrofit_parser = subparsers.add_parser("memory-retrofit")
-    memory_retrofit_parser.add_argument("--dry-run", action="store_true", required=True)
-    memory_retrofit_parser.set_defaults(func=command_memory_retrofit)
 
     return parser
 

@@ -9,16 +9,20 @@ Use a small evidence loop for non-trivial agent work:
 1. Observe current state and understand the affected behavior and authority.
 2. Keep the goal, constraints and material evidence in current context; a short
    response can suffice for settled local work.
-3. When custom code is proposed, apply `workflow-control:Minimal Implementation
-   Gate` after understanding behavior and before choosing the approach.
-4. Use `workflow-control:Required Materials` for proportionate planning. Settle
-   material unresolved choices before dependent implementation; use existing
-   design/task artifacts when coordination or explicit policy requires them.
-5. Implement only the authorized scope. Use `simplify` when requested or when
-   the changed code has complexity worth revisiting.
-6. Review the requested scope using `workflow-control:Review Coverage` and the
-   applicable project baseline. Ordinary review selects investigation depth
-   by risk; formal assignments retain their declared coverage and gates.
+3. Before choosing the approach for custom code, apply minimal-implementation
+   discipline: reuse existing capabilities, keep changes minimal, avoid
+   premature abstraction, and preserve safety and compatibility invariants.
+4. Plan proportionately: settled local work needs no separate design or task
+   artifacts; settle unresolved behavior, ownership, compatibility, or
+   dependency choices in owning artifacts before dependent implementation.
+5. Implement only the authorized scope. Revisit complexity when changed code
+   accumulates avoidable branching, wrappers, or core-file bloat.
+6. Review the requested scope against current source and project baselines.
+   Ordinary review selects investigation depth by risk; never narrow review
+   scope or skip code paths based on author/parent assurances ("already
+   hardened", "has fallback", "just check docs"). Delegated subagents use the
+   host's projected `reviewer` (read-only) or `code-worker` (bounded write)
+   role definition rather than ad-hoc roles.
 7. Verify the outcome with the smallest credible permitted check and keep
    useful decisions/evidence at their existing owner. Preserve remaining work
    and exact next actions when handing off.
@@ -75,10 +79,11 @@ evidence, and ordinary technical uncertainty feed the next iteration. A handoff
 or context-compaction checkpoint must preserve the exact next action and does
 not terminate convergence.
 
-Finish only when every applicable acceptance criterion passes. Pause dependent work with
-`NEEDS_USER_DECISION` when an owner-controlled decision cannot be resolved from
-accepted requirements and current evidence. `READY_WITH_NOTES` is completion
-only when the acceptance criteria explicitly allow every residual note.
+Finish only when every applicable acceptance criterion passes. Pause dependent
+work with `NEEDS_USER_DECISION` when an owner-controlled decision cannot be
+resolved from accepted requirements and current evidence. `READY_WITH_NOTES` is
+completion only when the acceptance criteria explicitly allow every residual
+note.
 
 An external blocker that persists after reasonable safe attempts may require a
 partial handoff. Record the missing input/capability and exact next action; do

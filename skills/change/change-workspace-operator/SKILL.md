@@ -6,9 +6,9 @@ description: Use when creating, locating, validating, or updating regulated .cha
 # Change Workspace Operator
 
 Use `harness-change-doc` for regulated writes and discovery, and
-`harness-change-validate` for policy checks, inventory, cleanup hints, and
-memory checks. Prefer these tools over hand-created files so front matter, tags,
-and index links stay consistent.
+`harness-change-validate` for policy checks, inventory, and cleanup hints.
+Prefer these tools over hand-created files so front matter, tags, and index
+links stay consistent.
 
 Resolve `--state-root <state-root>` (legacy alias `--repo-root <repo>`) for the
 canonical `.changes` owner (`state_root`) before regulated writes; use
@@ -37,9 +37,10 @@ record authorizes writing.
 | Assign slice | `harness-change-doc --state-root <state-root> assign-slice <change> --slice <slice> --status planned` |
 | Add regulated artifact | `harness-change-doc --state-root <state-root> add-terminology\|add-implementation-design\|add-review\|add-decision\|add-timeline\|add-task-slice <change-id> ...` |
 | Declare change relation | `harness-change-doc --state-root <state-root> relation <change-id> --target <change-id> --type depends-on --reason "..."` |
+| Objective work ledger | `harness-change-doc --state-root <state-root> work add\|update\|list <objective> ...` |
 | Legacy migration | `harness-change-doc --state-root <state-root> migrate <change-id> --dry-run\|--apply` |
 | Validate change / worktrees | `harness-change-validate --state-root <state-root> --change <change> --worktrees` / `--change <change-id> [--status --json]` |
-| Inventory / cleanup / strict / memory | `harness-change-validate --state-root <state-root> --change <change-id> --inventory --json \| --suggest-cleanup --json \| --strict-layout` / `--memory --json` |
+| Inventory / cleanup / strict | `harness-change-validate --state-root <state-root> --change <change-id> --inventory --json \| --suggest-cleanup --json \| --strict-layout` |
 
 Use `--all-active` only for repository audits; resolve the active change before
 injecting validator output into a prompt.
@@ -56,6 +57,24 @@ Load `references/workspace-details.md` when working with:
 - **Execution map contract**: V1 shared-state scheduling (`Worktree` local
   coordinate, `Last Evidence` change-relative pointers, `parallel` vs `stacked`
   rules with `stacked-branch-workflow`; never `branch-local-state`).
+
+## Requirement Intake, Change Relations, And Objective Work Ledger
+
+- When an authorized change workspace uses solution design, fill
+  `requirements.md` with the request, problem/workaround, observable success
+  signal, non-goals, and open questions (marking guesses as inferred; low-risk
+  work may use a compact form). Intake completeness is a review judgment.
+- Declare change coupling in `## Change Relations` via
+  `harness-change-doc relation` before task-set review closes
+  (`schemas/change-workspace.schema.json`; standalone changes leave it empty).
+  Apply `rules/loop-contract.md:One Reviewable Outcome Per Change` rather than
+  restating it.
+- Long-running objectives record derived work (`W-01`, `derived_work: v1`,
+  `templates/changes/objective-requirements.md`) in `requirements.md` under
+  `## Derived Work` via `harness-change-doc work add|update|list <objective>`.
+  Active rows need owner, next action, and `updated` date; `done` needs
+  evidence or a change, with bidirectional `spawned-from <objective>` links
+  validated by `harness-change-validate`.
 
 ## Review And Timeline Discipline
 

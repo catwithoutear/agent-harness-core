@@ -98,10 +98,10 @@ Run these before requesting merge:
 npm test
 node bin/harness.js manifest --json
 PROJECTION_TARGET="$(mktemp -d)"
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex \
-  --content rules,templates,skills,subagents,hooks --conflict overwrite --json
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex \
-  --content rules,templates,skills,subagents,hooks --verify --json
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity \
+  --content rules,templates,skills,subagents --conflict overwrite --json
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity \
+  --content rules,templates,skills,subagents --verify --json
 rm -rf "$PROJECTION_TARGET"
 STATE_ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/.."
 node bin/harness-change-validate.js --state-root "$STATE_ROOT" --change <change-id> \

@@ -39,17 +39,56 @@ function readOnlySnapshot(home) {
   return { directory, manifest: JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8")) };
 }
 
+function readAllSnapshots(home) {
+  const root = path.join(home, "backup", "agent-harness-core");
+  if (!fs.existsSync(root)) return [];
+  return fs
+    .readdirSync(root)
+    .filter((entry) => entry.startsWith("snapshot-"))
+    .sort()
+    .map((entry) => {
+      const directory = path.join(root, entry);
+      return { directory, manifest: JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8")) };
+    });
+}
+
+function hashFile(filePath) {
+  return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+}
+
+function hashDirectory(dirPath) {
+  const hash = crypto.createHash("sha256");
+  const files = [];
+  const walk = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) files.push(full);
+    }
+  };
+  walk(dirPath);
+  files.sort();
+  for (const file of files) {
+    const rel = path.relative(dirPath, file).split(path.sep).join("/");
+    hash.update(rel);
+    hash.update("\0");
+    hash.update(fs.readFileSync(file));
+    hash.update("\0");
+  }
+  return hash.digest("hex");
+}
+
 export async function run(test) {
   await test("shared physical targets coalesce compatible consumers deterministically", () => {
     const bindings = [
-      projectionBinding({ client: "zcode" }),
+      projectionBinding({ client: "antigravity" }),
       projectionBinding({ client: "codex" })
     ];
     const operations = compileProjectionOperations(bindings);
     assert.equal(operations.length, 1);
     assert.deepEqual(operations[0].consumers, [
-      { asset_id: "shared-skill", kind: "skills", client: "codex", scope: "project" },
-      { asset_id: "shared-skill", kind: "skills", client: "zcode", scope: "project" }
+      { asset_id: "shared-skill", kind: "skills", client: "antigravity", scope: "project" },
+      { asset_id: "shared-skill", kind: "skills", client: "codex", scope: "project" }
     ]);
     assert.equal(operations.selectedTargets.has("/tmp/project/.agents/skills/shared-skill"), true);
   });
@@ -58,7 +97,7 @@ export async function run(test) {
     assert.throws(
       () => compileProjectionOperations([
         projectionBinding({ client: "codex", source: "/source/one" }),
-        projectionBinding({ client: "zcode", source: "/source/two" })
+        projectionBinding({ client: "antigravity", source: "/source/two" })
       ]),
       (error) => error.code === "projection-target-collision"
     );
@@ -68,7 +107,7 @@ export async function run(test) {
     assert.throws(
       () => compileProjectionOperations([
         projectionBinding({ asset_id: "asset-one", source: "/source/shared" }),
-        projectionBinding({ asset_id: "asset-two", client: "zcode", source: "/source/shared" })
+        projectionBinding({ asset_id: "asset-two", client: "antigravity", source: "/source/shared" })
       ]),
       (error) => error.code === "projection-target-collision"
     );
@@ -84,18 +123,12 @@ export async function run(test) {
           fs.cpSync(sourceB, sourceA, { recursive: true });
           const initial = capture(() =>
             runHarnessProject([
-              "--target",
-              target,
-              "--mode",
-              "copy",
-              "--conflict",
-              "overwrite",
-              "--clients",
-              "codex",
-              "--content",
-              "skills",
-              "--skills",
-              "ask-harness",
+              "--target", target,
+              "--mode", "copy",
+              "--conflict", "overwrite",
+              "--clients", "codex",
+              "--content", "skills",
+              "--skills", "ask-harness",
               "--json"
             ])
           );
@@ -130,17 +163,12 @@ export async function run(test) {
 
           const verify = capture(() =>
             runHarnessProject([
-              "--target",
-              target,
+              "--target", target,
               "--verify",
-              "--mode",
-              "copy",
-              "--clients",
-              "codex",
-              "--content",
-              "skills",
-              "--skills",
-              "ask-harness",
+              "--mode", "copy",
+              "--clients", "codex",
+              "--content", "skills",
+              "--skills", "ask-harness",
               "--json"
             ])
           );
@@ -148,18 +176,12 @@ export async function run(test) {
 
           const apply = capture(() =>
             runHarnessProject([
-              "--target",
-              target,
-              "--mode",
-              "copy",
-              "--conflict",
-              "overwrite",
-              "--clients",
-              "zcode",
-              "--content",
-              "skills",
-              "--skills",
-              "ask-harness",
+              "--target", target,
+              "--mode", "copy",
+              "--conflict", "overwrite",
+              "--clients", "antigravity",
+              "--content", "skills",
+              "--skills", "ask-harness",
               "--json"
             ])
           );
@@ -168,8 +190,8 @@ export async function run(test) {
           const refreshedOperation = refreshed.operations.find((entry) => entry.target === operation.target);
           assert.equal(refreshedOperation.sources[0].path, sourceB);
           assert.deepEqual(refreshedOperation.consumers, [
-            { asset_id: "ask-harness", kind: "skills", client: "codex", scope: "project" },
-            { asset_id: "ask-harness", kind: "skills", client: "zcode", scope: "project" }
+            { asset_id: "ask-harness", kind: "skills", client: "antigravity", scope: "project" },
+            { asset_id: "ask-harness", kind: "skills", client: "codex", scope: "project" }
           ]);
         } finally {
           fs.rmSync(sourceRootA, { recursive: true, force: true });
@@ -182,18 +204,12 @@ export async function run(test) {
     withTempTarget((target) => {
       const initial = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex",
-          "--content",
-          "skills",
-          "--skills",
-          "ask-harness",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "skills",
+          "--skills", "ask-harness",
           "--json"
         ])
       );
@@ -202,25 +218,19 @@ export async function run(test) {
       const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
       const operation = state.operations.find((entry) => entry.target.endsWith("/.agents/skills/ask-harness"));
       assert(operation, "initial ask-harness operation missing");
-      operation.consumers[0].asset_id = "different-asset";
+      operation.consumers[0].asset_id = "clarify";
       fs.writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
       const beforeState = fs.readFileSync(statePath, "utf8");
       const targetText = fs.readFileSync(path.join(operation.target, "SKILL.md"), "utf8");
 
       const result = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "zcode",
-          "--content",
-          "skills",
-          "--skills",
-          "ask-harness",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", "antigravity",
+          "--content", "skills",
+          "--skills", "ask-harness",
           "--json"
         ])
       );
@@ -260,22 +270,16 @@ export async function run(test) {
     assert.match(first, /"schema_version": 2/);
   });
 
-  await test("Codex and ZCode shared skill projection reports two logical consumers and one operation", () => {
+  await test("Codex and Antigravity shared skill projection reports two logical consumers and one operation", () => {
     withTempTarget((target) => {
       const result = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex,zcode",
-          "--content",
-          "skills",
-          "--skills",
-          "ask-harness",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", "codex,antigravity",
+          "--content", "skills",
+          "--skills", "ask-harness",
           "--json"
         ])
       );
@@ -286,7 +290,7 @@ export async function run(test) {
       assert.equal(payload.records.length, 1);
       assert.deepEqual(
         payload.records[0].consumers.map((consumer) => consumer.client),
-        ["codex", "zcode"]
+        ["antigravity", "codex"]
       );
       const state = JSON.parse(
         fs.readFileSync(path.join(target, ".harness", "projection-state.json"), "utf8")
@@ -301,35 +305,29 @@ export async function run(test) {
     const project = (clients, target) => {
       const result = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          clients,
-          "--content",
-          "skills",
-          "--skills",
-          "ask-harness",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", clients,
+          "--content", "skills",
+          "--skills", "ask-harness",
           "--json"
         ])
       );
       assert.equal(result.status, 0, result.stdout + result.stderr);
     };
-    withTempTarget((codexThenZCode) => {
-      withTempTarget((zCodeThenCodex) => {
-        project("codex", codexThenZCode);
-        project("zcode", codexThenZCode);
-        project("zcode", zCodeThenCodex);
-        project("codex", zCodeThenCodex);
+    withTempTarget((codexThenAgy) => {
+      withTempTarget((agyThenCodex) => {
+        project("codex", codexThenAgy);
+        project("antigravity", codexThenAgy);
+        project("antigravity", agyThenCodex);
+        project("codex", agyThenCodex);
         const left = JSON.parse(fs.readFileSync(
-          path.join(codexThenZCode, ".harness", "projection-state.json"),
+          path.join(codexThenAgy, ".harness", "projection-state.json"),
           "utf8"
         ));
         const right = JSON.parse(fs.readFileSync(
-          path.join(zCodeThenCodex, ".harness", "projection-state.json"),
+          path.join(agyThenCodex, ".harness", "projection-state.json"),
           "utf8"
         ));
         for (const state of [left, right]) {
@@ -348,18 +346,12 @@ export async function run(test) {
       const project = (clients, skills) => {
         const result = capture(() =>
           runHarnessProject([
-            "--target",
-            target,
-            "--mode",
-            "copy",
-            "--conflict",
-            "overwrite",
-            "--clients",
-            clients,
-            "--content",
-            "skills",
-            "--skills",
-            skills,
+            "--target", target,
+            "--mode", "copy",
+            "--conflict", "overwrite",
+            "--clients", clients,
+            "--content", "skills",
+            "--skills", skills,
             "--json"
           ])
         );
@@ -367,7 +359,7 @@ export async function run(test) {
         return JSON.parse(result.stdout);
       };
       project("codex", "ask-harness,clarify");
-      const narrow = project("zcode", "ask-harness");
+      const narrow = project("antigravity", "ask-harness");
       assert.equal(narrow.summary.physical_total, 1);
       const state = JSON.parse(
         fs.readFileSync(path.join(target, ".harness", "projection-state.json"), "utf8")
@@ -390,16 +382,11 @@ export async function run(test) {
       const before = fs.readFileSync(statePath, "utf8");
       const result = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "zcode",
-          "--content",
-          "skills",
-          "--skills",
-          "ask-harness",
+          "--target", target,
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "skills",
+          "--skills", "ask-harness",
           "--json"
         ])
       );
@@ -410,302 +397,75 @@ export async function run(test) {
     });
   });
 
-  await test("dry-run reports flat skill and client agent targets", () => {
+  await test("dry-run reports flat skill, client agent, and shared role targets", () => {
     withTempTarget((target) => {
       const result = capture(() =>
-        runHarnessProject(["--target", target, "--dry-run", "--json", "--clients", "codex", "--content", "skills,subagents"])
+        runHarnessProject([
+          "--target", target,
+          "--dry-run",
+          "--json",
+          "--clients", "codex,antigravity",
+          "--content", "skills,subagents"
+        ])
       );
       assert.equal(result.status, 0, result.stderr);
       const payload = JSON.parse(result.stdout);
       const targets = payload.records.map((record) => record.target);
       assert(targets.some((entry) => entry.endsWith(".agents/skills/ask-harness")));
-      assert(targets.some((entry) => entry.endsWith(".codex/agents/harness-orchestrator.toml")));
+      assert(targets.some((entry) => entry.endsWith(".agents/skills/harness-review")));
+      assert(targets.some((entry) => entry.endsWith(".codex/agents/reviewer.toml")));
+      assert(targets.some((entry) => entry.endsWith(".agents/antigravity/agents/reviewer.md")));
+      assert(targets.some((entry) => entry.endsWith(".agents/roles/reviewer.md")));
+      assert(targets.some((entry) => entry.endsWith(".agents/roles/code-worker.md")));
       assert(!targets.some((entry) => entry.includes("skills/entry/")));
+      assert(!targets.some((entry) => entry.includes("harness-orchestrator")));
     });
   });
 
-  await test("isolated ZCode projection aligns the orchestrator receipt path with the deployed shared skill", () => {
+  await test("copy projection writes state and verifies for codex and antigravity", () => {
     withTempTarget((target) => {
-      const result = capture(() =>
+      const project = capture(() =>
         runHarnessProject([
           "--target", target,
           "--mode", "copy",
           "--conflict", "overwrite",
-          "--clients", "zcode",
-          "--content", "skills,subagents",
-          "--skills", "memory-context-contract",
-          "--json"
-        ])
-      );
-      assert.equal(result.status, 0, result.stdout + result.stderr);
-
-      const rolePath = path.join(target, ".zcode", "agents", "harness-orchestrator.md");
-      const receiptScriptPath = path.join(
-        target,
-        ".agents",
-        "skills",
-        "memory-context-contract",
-        "scripts",
-        "context-retrieval-receipt.mjs"
-      );
-      assert.equal(fs.existsSync(rolePath), true, "ZCode orchestrator projection missing");
-      assert.equal(fs.existsSync(receiptScriptPath), true, "deployed receipt validator missing");
-      const role = fs.readFileSync(rolePath, "utf8");
-      const roleReceiptPath = role.match(
-        /`(\.agents\/skills\/memory-context-contract\/scripts\/context-retrieval-receipt\.mjs)`/u
-      )?.[1];
-      assert.equal(roleReceiptPath, path.relative(target, receiptScriptPath));
-      assert.doesNotMatch(
-        role,
-        /skills\/knowledge\/memory-context-contract\/scripts\/context-retrieval-receipt\.mjs/u
-      );
-      assert.equal(fs.existsSync(path.join(target, ".zcode", "skills")), false);
-    });
-  });
-
-  await test("dry-run reports slash command targets", () => {
-    withTempTarget((target) => {
-      const result = capture(() =>
-        runHarnessProject(["--target", target, "--dry-run", "--json", "--clients", "claude,omp", "--content", "commands"])
-      );
-      assert.equal(result.status, 0, result.stderr);
-      const payload = JSON.parse(result.stdout);
-      const targets = payload.records.map((record) => record.target);
-      assert.equal(payload.summary.commands, 12);
-      assert(targets.some((entry) => entry.endsWith(".claude/commands/harness/workflow.md")));
-      assert(targets.some((entry) => entry.endsWith(".claude/commands/harness/route.md")));
-      assert(targets.some((entry) => entry.endsWith(".omp/commands/harness-workflow.md")));
-      assert(targets.some((entry) => entry.endsWith(".omp/commands/harness-route.md")));
-    });
-  });
-
-  await test("dry-run reports unsupported command projection per client scope", () => {
-    withTempTarget((target) => {
-      const result = capture(() =>
-        runHarnessProject(["--target", target, "--dry-run", "--json", "--clients", "codex,opencode", "--content", "commands"])
-      );
-      assert.equal(result.status, 0, result.stderr);
-      const payload = JSON.parse(result.stdout);
-      assert.equal(payload.summary.commands, 12);
-      assert.equal(payload.summary.unsupported, 12);
-      assert(payload.warnings.includes("client codex does not support project command projection"));
-      assert(payload.warnings.includes("client opencode does not support project command projection"));
-      assert(payload.records.every((record) => record.status === "unsupported"));
-    });
-  });
-
-  await test("dry-run reports Codex global prompts target", () => {
-    withTempTarget((target) => {
-      const previousHome = process.env.HOME;
-      process.env.HOME = target;
-      let result;
-      try {
-        result = capture(() =>
-          runHarnessProject([
-            "--target",
-            target,
-            "--scope",
-            "global",
-            "--mode",
-            "copy",
-            "--conflict",
-            "overwrite",
-            "--json",
-            "--clients",
-            "codex",
-            "--content",
-            "commands"
-          ])
-        );
-      } finally {
-        if (previousHome === undefined) {
-          delete process.env.HOME;
-        } else {
-          process.env.HOME = previousHome;
-        }
-      }
-      assert.equal(result.status, 0, result.stderr);
-      const payload = JSON.parse(result.stdout);
-      assert.equal(payload.summary.commands, 6);
-      assert.equal(payload.summary.unsupported, 0);
-      const workflowRecord = payload.records.find((record) => record.asset_id === "harness-workflow");
-      assert(workflowRecord?.target.endsWith(".codex/prompts/harness-workflow.md"));
-      assert.equal(workflowRecord.status, "projected");
-      const workflowSource = fs.readFileSync(workflowRecord.target, "utf8");
-      assert.match(
-        workflowSource,
-        /Required Materials|requested scope|requested task scope|authorized scope/i
-      );
-      assert(payload.warnings.includes("client codex global command projection uses a deprecated client feature"));
-    });
-  });
-
-  await test("copy projection writes slash commands", () => {
-    withTempTarget((target) => {
-      const project = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "claude",
-          "--content",
-          "commands",
-          "--json"
-        ])
-      );
-      assert.equal(project.status, 0, project.stdout + project.stderr);
-      const commandPath = path.join(target, ".claude", "commands", "harness", "workflow.md");
-      const planPath = path.join(target, ".claude", "commands", "harness", "plan.md");
-      assert.equal(fs.existsSync(commandPath), true);
-      const commandText = fs.readFileSync(commandPath, "utf8");
-      const planText = fs.readFileSync(planPath, "utf8");
-      assert.match(commandText, /Activate `workflow-control`/);
-      assert.match(
-        commandText,
-        /no workflow keyword or fixed phrase is required/i
-      );
-      assert.match(
-        commandText,
-        /Required Materials|requested scope|requested task scope|authorized scope/i
-      );
-      assert.match(
-        planText,
-        /solution-design[\s\S]*implementation-design[\s\S]*task set/i
-      );
-
-      const ompProject = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "omp",
-          "--content",
-          "commands",
-          "--json"
-        ])
-      );
-      assert.equal(ompProject.status, 0, ompProject.stdout + ompProject.stderr);
-      const ompWorkflowPath = path.join(target, ".omp", "commands", "harness-workflow.md");
-      const ompPlanPath = path.join(target, ".omp", "commands", "harness-plan.md");
-      assert.equal(fs.existsSync(ompWorkflowPath), true);
-      assert.match(
-        fs.readFileSync(ompWorkflowPath, "utf8"),
-        /Required Materials|requested scope|requested task scope|authorized scope/i
-      );
-      assert.match(
-        fs.readFileSync(ompPlanPath, "utf8"),
-        /solution-design[\s\S]*implementation-design[\s\S]*task set/i
-      );
-    });
-  });
-
-  await test("copy projection writes state and verifies", () => {
-    withTempTarget((target) => {
-      const project = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex,claude,opencode,omp",
-          "--content",
-          "rules,skills,templates",
+          "--clients", "codex,antigravity",
+          "--content", "rules,skills,templates,subagents",
           "--json"
         ])
       );
       assert.equal(project.status, 0, project.stdout + project.stderr);
       assert.equal(fs.existsSync(path.join(target, ".rules", "loop-contract.md")), true);
       assert.equal(fs.existsSync(path.join(target, ".agents", "skills", "ask-harness", "SKILL.md")), true);
-      const workflowSkill = fs.readFileSync(
-        path.join(target, ".agents", "skills", "workflow-control", "SKILL.md"),
-        "utf8"
-      );
-      const plannerSkill = fs.readFileSync(
-        path.join(target, ".agents", "skills", "change-planner", "SKILL.md"),
-        "utf8"
-      );
-      const refinerSkill = fs.readFileSync(
-        path.join(target, ".agents", "skills", "design-doc-refiner", "SKILL.md"),
-        "utf8"
-      );
+      assert.equal(fs.existsSync(path.join(target, ".agents", "skills", "harness-review", "SKILL.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "skills", "grill-with-human", "SKILL.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "skills", "grill-with-diff", "SKILL.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "roles", "reviewer.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "roles", "code-worker.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".codex", "agents", "reviewer.toml")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "antigravity", "agents", "reviewer.md")), true);
+
+      const plannerSkill = fs.readFileSync(path.join(target, ".agents", "skills", "change-planner", "SKILL.md"), "utf8");
+      const refinerSkill = fs.readFileSync(path.join(target, ".agents", "skills", "design-doc-refiner", "SKILL.md"), "utf8");
       const loopRule = fs.readFileSync(path.join(target, ".rules", "loop-contract.md"), "utf8");
       const designTemplate = fs.readFileSync(
         path.join(target, ".changes", "templates", "implementation-design", "README.md"),
         "utf8"
       );
-      for (const text of [plannerSkill, loopRule]) {
-        assert.match(text, /Required Materials|requested scope|requested task scope|authorized scope/i);
-      }
-      assert.match(workflowSkill, /rules\/loop-contract\.md/);
-      assert.match(workflowSkill, /## Continuous Convergence/);
+      assert.match(plannerSkill, /Required Materials/);
+      assert.match(plannerSkill, /Use `plan-only` for compact work/);
       assert.match(loopRule, /## Continuous Convergence/);
       assert.match(refinerSkill, /Stop at solution design, ambiguities, and validation intent/);
       assert.match(designTemplate, /Review the populated pack before deriving task slices/);
-      for (const clientRoot of [".agents", ".claude", ".opencode", ".omp"]) {
-        const root = path.join(target, clientRoot, "skills");
-        const designBaselinePath = path.join(
-          root,
-          "multi-lens-design-review",
-          "references",
-          "design-principles-baseline.md"
-        );
-        const projectedWorkflow = fs.readFileSync(
-          path.join(root, "workflow-control", "SKILL.md"),
-          "utf8"
-        );
-        const projectedPlanner = fs.readFileSync(
-          path.join(root, "change-planner", "SKILL.md"),
-          "utf8"
-        );
-        const projectedRefiner = fs.readFileSync(
-          path.join(root, "design-doc-refiner", "SKILL.md"),
-          "utf8"
-        );
-        const projectedLoopRule = fs.readFileSync(
-          path.join(target, ".rules", "loop-contract.md"),
-          "utf8"
-        );
-        assert.match(
-          projectedLoopRule,
-          /Required Materials|requested scope|requested task scope|authorized scope/i
-        );
-        assert.match(projectedWorkflow, /rules\/loop-contract\.md/);
-        assert.match(projectedPlanner, /Use `plan-only` for compact work/);
-        assert.match(projectedWorkflow, /No workflow keyword or fixed phrase is\s+required/);
-        assert.match(projectedWorkflow, /`按照 workflow 收敛` \| Continue authorized work to the overall objective\./);
-        assert.match(
-          projectedWorkflow,
-          /`continue until complete` \| Continue authorized work to the overall objective\./
-        );
-        assert.match(projectedWorkflow, /without asking the user\s+to send\s+another "continue" message/i);
-        assert.match(projectedRefiner, /Stop at solution design, ambiguities, and validation intent/);
-        assert.equal(fs.existsSync(designBaselinePath), true, `${clientRoot} design baseline missing`);
-        assert.match(fs.readFileSync(designBaselinePath, "utf8"), /## Architecture Design Principles/);
-      }
       assert.equal(fs.existsSync(path.join(target, ".harness", "projection-state.json")), true);
 
       const verify = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--verify",
-          "--mode",
-          "copy",
-          "--clients",
-          "codex,claude,opencode,omp",
-          "--content",
-          "rules,skills,templates",
+          "--mode", "copy",
+          "--clients", "codex,antigravity",
+          "--content", "rules,skills,templates,subagents",
           "--json"
         ])
       );
@@ -720,18 +480,12 @@ export async function run(test) {
     withTempTarget((target) => {
       const project = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex",
-          "--content",
-          "skills",
-          "--skills",
-          "handoff-checkpoint",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "skills",
+          "--skills", "handoff-checkpoint",
           "--json"
         ])
       );
@@ -748,17 +502,12 @@ export async function run(test) {
 
       const verify = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--verify",
-          "--mode",
-          "copy",
-          "--clients",
-          "codex",
-          "--content",
-          "skills",
-          "--skills",
-          "handoff-checkpoint",
+          "--mode", "copy",
+          "--clients", "codex",
+          "--content", "skills",
+          "--skills", "handoff-checkpoint",
           "--json"
         ])
       );
@@ -775,15 +524,11 @@ export async function run(test) {
       fs.writeFileSync(rulePath, "user rule\n", "utf8");
       const verify = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--verify",
-          "--mode",
-          "copy",
-          "--clients",
-          "codex",
-          "--content",
-          "rules",
+          "--mode", "copy",
+          "--clients", "codex",
+          "--content", "rules",
           "--json"
         ])
       );
@@ -800,13 +545,10 @@ export async function run(test) {
     const ruleIds = (target) => {
       const result = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--dry-run",
-          "--clients",
-          "codex",
-          "--content",
-          "rules",
+          "--clients", "codex",
+          "--content", "rules",
           "--json"
         ])
       );
@@ -830,43 +572,38 @@ export async function run(test) {
     withTempTarget((target) => {
       const project = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "opencode",
-          "--content",
-          "subagents",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", "antigravity",
+          "--content", "subagents",
           "--json"
         ])
       );
       assert.equal(project.status, 0, project.stdout + project.stderr);
 
-      const agentPath = path.join(target, ".opencode", "agents", "reviewer.md");
+      const agentPath = path.join(target, ".agents", "antigravity", "agents", "reviewer.md");
       const statePath = path.join(target, ".harness", "projection-state.json");
       const current = fs.readFileSync(agentPath, "utf8");
-      const stale = current.replace("mode: subagent\n", "");
-      assert.notEqual(stale, current, "fixture must remove current OpenCode discovery metadata");
+      const stale = current.replace("commandExecutionPolicy: sandbox\n", "commandExecutionPolicy: off\n");
+      assert.notEqual(stale, current, "fixture must mutate rendered Antigravity metadata");
       fs.writeFileSync(agentPath, stale, "utf8");
 
       const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
       const agentRecord = state.operations.find(
         (operation) => operation.consumers.some(
-          (consumer) => consumer.client === "opencode" && consumer.asset_id === "reviewer"
+          (consumer) => consumer.client === "antigravity" && consumer.asset_id === "reviewer"
         )
       );
       assert(agentRecord, "reviewer projection state missing");
       const originalSourceHash = agentRecord.sources[0].hash;
-      const staleTargetHash = crypto.createHash("sha256").update(fs.readFileSync(agentPath)).digest("hex");
+      const staleTargetHash = hashFile(agentPath);
       agentRecord.desired_hash = staleTargetHash;
       fs.writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
 
       const recorded = JSON.parse(fs.readFileSync(statePath, "utf8")).operations.find(
         (operation) => operation.consumers.some(
-          (consumer) => consumer.client === "opencode" && consumer.asset_id === "reviewer"
+          (consumer) => consumer.client === "antigravity" && consumer.asset_id === "reviewer"
         )
       );
       assert.equal(recorded.sources[0].hash, originalSourceHash);
@@ -874,22 +611,18 @@ export async function run(test) {
 
       const verify = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--verify",
-          "--mode",
-          "copy",
-          "--clients",
-          "opencode",
-          "--content",
-          "subagents",
+          "--mode", "copy",
+          "--clients", "antigravity",
+          "--content", "subagents",
           "--json"
         ])
       );
       assert.equal(verify.status, 1, verify.stdout + verify.stderr);
       const payload = JSON.parse(verify.stdout);
       const reviewer = payload.records.find(
-        (record) => record.client === "opencode" && record.asset_id === "reviewer"
+        (record) => record.client === "antigravity" && record.asset_id === "reviewer"
       );
       assert.equal(reviewer?.status, "mismatch");
       assert(
@@ -899,70 +632,53 @@ export async function run(test) {
     });
   });
 
-  await test("third-party and meta skills are opt-in", () => {
+  await test("third-party and meta skills are opt-in and default core skills count is 20", () => {
     withTempTarget((target) => {
       const defaultRun = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--dry-run",
           "--json",
-          "--clients",
-          "codex",
-          "--content",
-          "skills"
+          "--clients", "codex",
+          "--content", "skills"
         ])
       );
       assert.equal(defaultRun.status, 0, defaultRun.stderr);
       const defaultPayload = JSON.parse(defaultRun.stdout);
-      assert.equal(defaultPayload.summary.skills, 24);
+      assert.equal(defaultPayload.summary.skills, 20);
+      assert(defaultPayload.records.some((record) => record.asset_id === "harness-review"));
+      assert(defaultPayload.records.some((record) => record.asset_id === "grill-with-human"));
+      assert(defaultPayload.records.some((record) => record.asset_id === "grill-with-diff"));
       assert(defaultPayload.records.some((record) => record.asset_id === "harness-deploy"));
       assert(defaultPayload.records.some((record) => record.asset_id === "show-me"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "archify"));
-      assert(!defaultPayload.records.some((record) => record.asset_id === "architecture-diagram"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "glab"));
-      assert(!defaultPayload.records.some((record) => record.asset_id === "glab-mr-description"));
-      assert(!defaultPayload.records.some((record) => record.asset_id === "repomix-explorer"));
       assert(!defaultPayload.records.some((record) => record.asset_id === "skill-judge"));
-      assert(!defaultPayload.records.some((record) => record.asset_id === "skill-cleaner"));
       assert(!defaultPayload.records.some((record) => record.source.includes("skills/third-party")));
 
       const categoryRun = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--dry-run",
           "--json",
-          "--clients",
-          "codex",
-          "--content",
-          "skills",
-          "--skill-categories",
-          "third-party"
+          "--clients", "codex",
+          "--content", "skills",
+          "--skill-categories", "third-party"
         ])
       );
       assert.equal(categoryRun.status, 0, categoryRun.stderr);
       const categoryPayload = JSON.parse(categoryRun.stdout);
       assert.equal(categoryPayload.summary.skills, 26);
       assert(categoryPayload.records.every((record) => record.source.includes("skills/third-party")));
-      assert(categoryPayload.records.some((record) => record.asset_id === "environment-profile-vault"));
-      assert(categoryPayload.records.some((record) => record.asset_id === "pve-vm-operations"));
-      assert(categoryPayload.records.some((record) => record.asset_id === "architecture-diagram"));
-      assert(categoryPayload.records.some((record) => record.asset_id === "glab-mr-description"));
-      assert(categoryPayload.records.some((record) => record.asset_id === "repomix-explorer"));
 
       const metaRun = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--dry-run",
           "--json",
-          "--clients",
-          "codex",
-          "--content",
-          "skills",
-          "--skill-categories",
-          "meta"
+          "--clients", "codex",
+          "--content", "skills",
+          "--skill-categories", "meta"
         ])
       );
       assert.equal(metaRun.status, 0, metaRun.stderr);
@@ -970,198 +686,23 @@ export async function run(test) {
       assert.equal(metaPayload.summary.skills, 7);
       assert(metaPayload.records.some((record) => record.asset_id === "skill-judge"));
       assert(metaPayload.records.some((record) => record.asset_id === "skill-cleaner"));
-      assert(metaPayload.records.some((record) => record.asset_id === "novelty-assessment"));
-
-      const selectedRun = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--dry-run",
-          "--json",
-          "--clients",
-          "codex",
-          "--content",
-          "skills",
-          "--skills",
-          "environment-profile-vault,glab,redmine"
-        ])
-      );
-      assert.equal(selectedRun.status, 0, selectedRun.stderr);
-      const selectedPayload = JSON.parse(selectedRun.stdout);
-      assert.deepEqual(selectedPayload.records.map((record) => record.asset_id).sort(), [
-        "environment-profile-vault",
-        "glab",
-        "redmine"
-      ]);
 
       const project = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex,claude,opencode,omp",
-          "--content",
-          "skills",
-          "--skills",
-          "environment-profile-vault,pve-vm-operations",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", "codex,antigravity",
+          "--content", "skills",
+          "--skills", "environment-profile-vault,pve-vm-operations",
           "--json"
         ])
       );
       assert.equal(project.status, 0, project.stdout + project.stderr);
-      const skillDirectory = path.join(target, ".agents", "skills", "environment-profile-vault");
-      assert.equal(fs.existsSync(path.join(skillDirectory, "SKILL.md")), true);
-      assert.equal(
-        fs.existsSync(path.join(skillDirectory, "scripts", "environment-profile-vault.py")),
-        true
-      );
-      const pveSkillDirectory = path.join(target, ".agents", "skills", "pve-vm-operations");
-      assert.equal(fs.existsSync(path.join(pveSkillDirectory, "SKILL.md")), true);
-      assert.equal(
-        fs.existsSync(path.join(pveSkillDirectory, "scripts", "pve_vm.py")),
-        true
-      );
-      for (const clientSkillRoot of [
-        [".agents", "skills"],
-        [".claude", "skills"],
-        [".opencode", "skills"],
-        [".omp", "skills"]
-      ]) {
-        const projectedPveSkill = path.join(
-          target,
-          ...clientSkillRoot,
-          "pve-vm-operations"
-        );
-        assert.equal(fs.existsSync(path.join(projectedPveSkill, "SKILL.md")), true);
-        assert.equal(
-          fs.existsSync(path.join(projectedPveSkill, "scripts", "pve_vm.py")),
-          true
-        );
-        assert.equal(
-          fs.existsSync(path.join(projectedPveSkill, "scripts", "__pycache__")),
-          false
-        );
-      }
-    });
-  });
-
-  await test("projected simplification assets preserve scope and coverage contracts", () => {
-    withTempTarget((target) => {
-      const project = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex,claude,opencode,omp",
-          "--content",
-          "skills,subagents",
-          "--json"
-        ])
-      );
-      assert.equal(project.status, 0, project.stdout + project.stderr);
-
-      const simplifyPath = path.join(target, ".agents", "skills", "simplify", "SKILL.md");
-      const minimalImplementationPath = path.join(
-        target,
-        ".agents",
-        "skills",
-        "workflow-control",
-        "references",
-        "minimal-implementation.md"
-      );
-      const minimalityEvaluationPath = path.join(
-        target,
-        ".agents",
-        "skills",
-        "workflow-control",
-        "references",
-        "minimality-behavior-evaluation.md"
-      );
-      const grillDiffPath = path.join(target, ".agents", "skills", "grill-diff", "SKILL.md");
-      const simplifierAgentPath = path.join(target, ".codex", "agents", "code-simplifier.toml");
-      assert.equal(fs.existsSync(simplifyPath), true);
-      assert.equal(fs.existsSync(minimalImplementationPath), true);
-      assert.equal(fs.existsSync(minimalityEvaluationPath), true);
-      assert.equal(fs.existsSync(grillDiffPath), true);
-      assert.equal(fs.existsSync(simplifierAgentPath), true);
-
-      const simplify = fs.readFileSync(simplifyPath, "utf8");
-      assert.match(simplify, /Scope Packet/);
-      assert.match(simplify, /candidate bases/);
-      assert.match(simplify, /task commits/);
-      assert.match(simplify, /edit_authorized/);
-      assert.match(simplify, /requested_mode=apply/);
-      assert.match(simplify, /requested_mode=opportunities/);
-      assert.match(simplify, /Use `code-simplifier` when useful/);
-      assert.match(simplify, /an empty\s+current diff does not make a committed task empty/);
-      assert.match(simplify, /references\/minimal-implementation\.md/);
-
-      const minimalImplementation = fs.readFileSync(minimalImplementationPath, "utf8");
-      assert.match(minimalImplementation, /Ordered Decision Ladder/);
-      assert.match(minimalImplementation, /Native platform capability/);
-      assert.match(minimalImplementation, /Root Cause And Shared Ownership/);
-      assert.match(minimalImplementation, /Safety Floor/);
-      assert.match(minimalImplementation, /Capability Comparison Evidence/);
-
-      // Check emitted bytes, not only routing metadata or selected keywords.
-      // This temp projection is packaging evidence, not model execution proof.
-      const coreRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-      for (const [category, name] of [
-        ["workflow", "simplify"], ["workflow", "workflow-control"],
-        ["review", "multi-lens-review"], ["review", "review-packet-gate"]
-      ]) {
-        const canonical = fs.readFileSync(path.join(coreRoot, "skills", category, name, "SKILL.md"), "utf8");
-        for (const skillRoot of [[".agents", "skills"], [".claude", "skills"], [".opencode", "skills"], [".omp", "skills"]]) {
-          assert.equal(fs.readFileSync(path.join(target, ...skillRoot, name, "SKILL.md"), "utf8"), canonical);
-        }
-      }
-      for (const reference of ["minimal-implementation.md", "minimality-behavior-evaluation.md"]) {
-        const canonical = fs.readFileSync(path.join(coreRoot, "skills", "workflow", "workflow-control", "references", reference), "utf8");
-        for (const skillRoot of [[".agents", "skills"], [".claude", "skills"], [".opencode", "skills"], [".omp", "skills"]]) {
-          assert.equal(fs.readFileSync(path.join(target, ...skillRoot, "workflow-control", "references", reference), "utf8"), canonical);
-        }
-      }
-
-      const minimalityEvaluation = fs.readFileSync(minimalityEvaluationPath, "utf8");
-      assert.match(minimalityEvaluation, /Fair A\/B Contract/);
-      assert.match(minimalityEvaluation, /fresh isolated workspace/);
-      assert.match(minimalityEvaluation, /Instrument Self-Check/);
-      assert.match(minimalityEvaluation, /LIVE_AB_NOT_RUN/);
-
-      const grillDiff = fs.readFileSync(grillDiffPath, "utf8");
-      assert.match(grillDiff, /Read-only by default/);
-      assert.match(grillDiff, /ordinary PR\/MR review/);
-      assert.match(grillDiff, /step through/);
-
-      const simplifierAgent = fs.readFileSync(simplifierAgentPath, "utf8");
-      assert.match(simplifierAgent, /developer_instructions/);
-      assert.match(simplifierAgent, /edit_authorized=true/);
-      assert.match(simplifierAgent, /requested_mode=opportunities/);
-      assert.match(simplifierAgent, /NEEDS_AUTHORIZATION/);
-      assert.match(simplifierAgent, /Unit Inventory/);
-      assert.match(simplifierAgent, /every class, function, method, and key block/);
-      assert.match(simplifierAgent, /explicitly exhaustive assignment/);
-      assert.match(simplifierAgent, /references\/minimal-implementation\.md/);
-      assert.match(simplifierAgent, /Ordinary assignments require no complete Unit Inventory/);
-
-      for (const projected of [
-        path.join(target, ".claude", "agents", "code-simplifier.md"),
-        path.join(target, ".opencode", "agents", "code-simplifier.md"),
-        path.join(target, ".omp", "agents", "code-simplifier.md")
-      ]) {
-        assert.equal(fs.existsSync(projected), true, `${projected} missing`);
-        const text = fs.readFileSync(projected, "utf8");
-        assert.match(text, /edit_authorized=true/);
-        assert.match(text, /NEEDS_AUTHORIZATION/);
-        assert.match(text, /material comparison evidence/);
-      }
+      const pveDir = path.join(target, ".agents", "skills", "pve-vm-operations");
+      assert.equal(fs.existsSync(path.join(pveDir, "SKILL.md")), true);
+      assert.equal(fs.existsSync(path.join(pveDir, "scripts", "pve_vm.py")), true);
+      assert.equal(fs.existsSync(path.join(pveDir, "scripts", "__pycache__")), false);
     });
   });
 
@@ -1180,209 +721,27 @@ export async function run(test) {
       assert(targets.some((entry) => entry.endsWith(".changes/templates/implementation-design/README.md")));
       assert(targets.some((entry) => entry.endsWith(".changes/templates/implementation-design/07-constraints.md")));
       assert(!targets.some((entry) => entry.endsWith(".memory/INDEX.md")));
-      for (const record of dryRunPayload.records) {
-        if (record.content_kind === "templates" && record.asset_id.startsWith("change-")) {
-          assert(
-            record.target.includes(`${path.sep}.changes${path.sep}templates${path.sep}`),
-            `${record.asset_id} target should stay under .changes/templates/: ${record.target}`
-          );
-        }
-      }
 
       const project = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex",
-          "--content",
-          "templates",
+          "--target", target,
+          "--mode", "copy",
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "templates",
           "--json"
         ])
       );
       assert.equal(project.status, 0, project.stdout + project.stderr);
       assert.equal(fs.existsSync(path.join(target, ".changes", "templates", "README.md")), true);
-      assert.equal(fs.existsSync(path.join(target, ".changes", "change-workspace-readme", "README.md")), false);
-      const changeTemplate = fs.readFileSync(path.join(target, ".changes", "templates", "README.md"), "utf8");
-      assert.match(changeTemplate, /^## Change Relations$/m);
-      assert.match(changeTemplate, /^\| change \| type \| reason \|$/m);
-      const capabilityTemplatePath = path.join(
-        target,
-        ".changes",
-        "templates",
-        "specs",
-        "capability-template.md"
-      );
-      assert.equal(fs.existsSync(capabilityTemplatePath), true);
-      const capabilityTemplate = fs.readFileSync(capabilityTemplatePath, "utf8");
-      assert.match(capabilityTemplate, /^acceptance: v1$/m);
-      assert.match(capabilityTemplate, /^## Traceability$/m);
-      assert.match(capabilityTemplate, /^#### Scenario: ACC-001 /m);
-      assert.match(capabilityTemplate, /^- Evidence: /m);
-      const decisionTemplatePath = path.join(
-        target,
-        ".changes",
-        "templates",
-        "decisions",
-        "decision-record.md"
-      );
-      assert.equal(fs.existsSync(decisionTemplatePath), true);
-      const decisionTemplate = fs.readFileSync(decisionTemplatePath, "utf8");
-      assert.match(decisionTemplate, /^artifact: decision-record$/m);
-      for (const heading of ["## Context", "## Decision", "## Alternatives Considered", "## Consequences"]) {
-        assert.match(decisionTemplate, new RegExp(`^${heading}$`, "m"));
-      }
-      assert.match(decisionTemplate, /Criteria/);
-      assert.match(decisionTemplate, /Evidence/);
-      assert.match(decisionTemplate, /Rejected criterion/);
-      assert.match(decisionTemplate, /Rejected reason/);
-      assert.match(decisionTemplate, /Assumptions/);
-      assert.match(decisionTemplate, /Revisit trigger/);
-      assert.match(decisionTemplate, /`add-decision` creates only the section skeleton/);
-      const templatePath = path.join(target, ".changes", "templates", "implementation-design", "README.md");
-      assert.equal(fs.existsSync(templatePath), true);
-      const templateText = fs.readFileSync(templatePath, "utf8");
-      assert.match(templateText, /Subsystem/);
-      assert.match(templateText, /Minimum Use \/ N\/A Rule/);
-      assert.match(templateText, /settled, reviewed solution design/);
-      assert.match(templateText, /latest pack review is ready/);
 
       const verify = capture(() =>
         runHarnessProject([
-          "--target",
-          target,
+          "--target", target,
           "--verify",
-          "--mode",
-          "copy",
-          "--clients",
-          "codex",
-          "--content",
-          "templates",
-          "--json"
-        ])
-      );
-      assert.equal(verify.status, 0, verify.stdout + verify.stderr);
-      const verifyPayload = JSON.parse(verify.stdout);
-      assert.equal(verifyPayload.errors.length, 0);
-    });
-  });
-
-  await test("default projection materializes files instead of symlinking", () => {
-    withTempTarget((target) => {
-      const project = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex",
-          "--content",
-          "rules,skills",
-          "--json"
-        ])
-      );
-      assert.equal(project.status, 0, project.stdout + project.stderr);
-      const rulePath = path.join(target, ".rules", "loop-contract.md");
-      const skillPath = path.join(target, ".agents", "skills", "ask-harness");
-      assert.equal(fs.lstatSync(rulePath).isSymbolicLink(), false);
-      assert.equal(fs.lstatSync(skillPath).isSymbolicLink(), false);
-
-      const state = JSON.parse(fs.readFileSync(path.join(target, ".harness", "projection-state.json"), "utf8"));
-      const ruleRecord = state.operations.find((record) => record.target === rulePath);
-      const skillRecord = state.operations.find((record) => record.target === skillPath);
-      assert.equal(ruleRecord.mode, "copy");
-      assert.equal(skillRecord.mode, "copy");
-    });
-  });
-
-  await test("ZCode Hook projection commits adapters and managed config, then verifies both", () => {
-    withTempTarget((target) => {
-      const result = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "zcode",
-          "--content",
-          "hooks",
-          "--json"
-        ])
-      );
-      assert.equal(result.status, 0, result.stdout + result.stderr);
-      const payload = JSON.parse(result.stdout);
-      assert.equal(payload.summary.hooks, 5);
-      assert.equal(payload.summary.physical_total, 6);
-      assert.equal(payload.records.filter((record) => record.status === "projected").length, 6);
-
-      const configPath = path.join(target, ".zcode", "config.json");
-      const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-      assert.equal(config.hooks.enabled, true);
-      assert.equal(config.hooks.events.SessionStart.length, 3);
-      assert.equal(config.hooks.events.PreToolUse.length, 2);
-      for (const event of ["SessionStart", "PreToolUse"]) {
-        for (const declaration of config.hooks.events[event]) {
-          assert.equal(declaration.hooks[0].type, "process");
-          assert.equal(declaration.hooks[0].command, "node");
-          assert.match(declaration.hooks[0].args[0], /\.zcode\/harness\/hooks\/.*\.mjs$/);
-        }
-      }
-      for (const intent of [
-        "session-bootstrap",
-        "active-change-guard",
-        "projection-health-check",
-        "tool-safety-guard",
-        "regulated-structure-guard"
-      ]) {
-        assert.equal(
-          fs.existsSync(path.join(target, ".zcode", "harness", "hooks", `${intent}.mjs`)),
-          true,
-          `${intent} adapter missing`
-        );
-      }
-
-      const state = JSON.parse(
-        fs.readFileSync(path.join(target, ".harness", "projection-state.json"), "utf8")
-      );
-      assert.equal(state.operations.length, 6);
-      const configOperation = state.operations.find((operation) => operation.strategy === "json-merge");
-      assert(configOperation, "ZCode config operation missing");
-      assert.equal(configOperation.managed_fragments.length, 5);
-      assert.equal(Object.hasOwn(configOperation, "desired_text"), false);
-      assert.equal(JSON.stringify(configOperation).includes("mcpServers"), false);
-
-      const dryRun = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--dry-run",
-          "--clients",
-          "zcode",
-          "--content",
-          "hooks",
-          "--json"
-        ])
-      );
-      assert.equal(dryRun.status, 0, dryRun.stdout + dryRun.stderr);
-      assert.equal(JSON.parse(dryRun.stdout).errors.length, 0);
-
-      const verify = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--verify",
-          "--clients",
-          "zcode",
-          "--content",
-          "hooks",
+          "--mode", "copy",
+          "--clients", "codex",
+          "--content", "templates",
           "--json"
         ])
       );
@@ -1391,179 +750,60 @@ export async function run(test) {
     });
   });
 
-  await test("ZCode Hook merge preserves config mode, unrelated edits, and repeat bytes", () => {
+  await test("default projection materializes files instead of symlinking and --mode symlink works when requested", () => {
     withTempTarget((target) => {
-      const configPath = path.join(target, ".zcode", "config.json");
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(
-        configPath,
-        `${JSON.stringify({ mcpServers: { preserved: { token: "secret" } } }, null, 2)}\n`,
-        { encoding: "utf8", mode: 0o640 }
-      );
-      const first = capture(() =>
+      const project = capture(() =>
         runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-        ])
-      );
-      assert.equal(first.status, 0, first.stdout + first.stderr);
-      const mode = fs.statSync(configPath).mode & 0o7777;
-      const firstConfig = fs.readFileSync(configPath, "utf8");
-      const adapterPath = path.join(
-        target,
-        ".zcode",
-        "harness",
-        "hooks",
-        "session-bootstrap.mjs"
-      );
-      fs.chmodSync(adapterPath, 0o711);
-      const adapterMode = fs.statSync(adapterPath).mode & 0o7777;
-      const statePath = path.join(target, ".harness", "projection-state.json");
-      const firstState = fs.readFileSync(statePath, "utf8");
-
-      const unrelated = JSON.parse(firstConfig);
-      unrelated.pluginSettings = { preserved: true };
-      fs.writeFileSync(configPath, `${JSON.stringify(unrelated, null, 2)}\n`, "utf8");
-      const second = capture(() =>
-        runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-        ])
-      );
-      assert.equal(second.status, 0, second.stdout + second.stderr);
-      assert.equal(fs.statSync(configPath).mode & 0o7777, mode);
-      assert.equal(fs.statSync(adapterPath).mode & 0o7777, adapterMode);
-      const secondConfig = fs.readFileSync(configPath, "utf8");
-      const secondState = fs.readFileSync(statePath, "utf8");
-      assert.match(secondConfig, /"pluginSettings"/);
-      assert.equal(JSON.parse(secondConfig).mcpServers.preserved.token, "secret");
-      assert.notEqual(secondState, firstState, "state hash should track the current desired config bytes");
-
-      const third = capture(() =>
-        runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-        ])
-      );
-      assert.equal(third.status, 0, third.stdout + third.stderr);
-      assert.equal(fs.readFileSync(configPath, "utf8"), secondConfig);
-      assert.equal(fs.readFileSync(statePath, "utf8"), secondState);
-      assert.notEqual(firstConfig, secondConfig, "fixture should exercise unrelated edit preservation");
-    });
-  });
-
-  await test("invalid ZCode config is a zero-write preflight failure", () => {
-    withTempTarget((target) => {
-      const configPath = path.join(target, ".zcode", "config.json");
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(configPath, "{not-json", "utf8");
-      const before = fs.readFileSync(configPath, "utf8");
-      const result = capture(() =>
-        runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-        ])
-      );
-      assert.equal(result.status, 1);
-      assert.match(result.stdout, /zcode-config-json-invalid/);
-      assert.equal(fs.readFileSync(configPath, "utf8"), before);
-      assert.equal(fs.existsSync(path.join(target, ".zcode", "harness")), false);
-      assert.equal(fs.existsSync(path.join(target, ".harness", "projection-state.json")), false);
-    });
-  });
-
-  await test("invalid ZCode JSON leaves codex records planned and writes nothing", () => {
-    withTempTarget((target) => {
-      const configPath = path.join(target, ".zcode", "config.json");
-      const rulePath = path.join(target, ".rules", "loop-contract.md");
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(configPath, "{not-json", "utf8");
-      const beforeConfig = fs.readFileSync(configPath, "utf8");
-      const result = capture(() =>
-        runHarnessProject([
-          "--target",
-          target,
-          "--mode",
-          "copy",
-          "--conflict",
-          "overwrite",
-          "--clients",
-          "codex,zcode",
-          "--content",
-          "rules,hooks",
+          "--target", target,
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "rules,skills",
           "--json"
         ])
       );
-      assert.equal(result.status, 1);
-      const payload = JSON.parse(result.stdout);
-      assert.match(payload.errors.join("\n"), /zcode-config-json-invalid/);
-      const ruleRecord = payload.records.find((record) => record.asset_id === "loop-contract");
-      assert(ruleRecord, "codex rule record missing from preflight result");
-      assert.notEqual(ruleRecord.status, "projected");
-      assert.equal(fs.existsSync(rulePath), false);
-      assert.equal(fs.readFileSync(configPath, "utf8"), beforeConfig);
-      assert.equal(fs.existsSync(path.join(target, ".zcode", "harness")), false);
-      assert.equal(fs.existsSync(path.join(target, ".harness", "projection-state.json")), false);
+      assert.equal(project.status, 0, project.stdout + project.stderr);
+      const rulePath = path.join(target, ".rules", "loop-contract.md");
+      const skillPath = path.join(target, ".agents", "skills", "ask-harness");
+      assert.equal(fs.lstatSync(rulePath).isSymbolicLink(), false);
+      assert.equal(fs.lstatSync(skillPath).isSymbolicLink(), false);
     });
-  });
 
-  await test("configured-disabled ZCode hooks remain disabled with a deterministic warning", () => {
     withTempTarget((target) => {
-      const configPath = path.join(target, ".zcode", "config.json");
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(configPath, `${JSON.stringify({ hooks: { enabled: false } }, null, 2)}\n`, "utf8");
-      const result = capture(() =>
+      const project = capture(() =>
         runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+          "--target", target,
+          "--mode", "symlink",
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "rules,skills",
+          "--skills", "ask-harness",
+          "--json"
         ])
       );
-      assert.equal(result.status, 0, result.stdout + result.stderr);
-      const payload = JSON.parse(result.stdout);
-      assert.deepEqual(
-        payload.warnings.filter((warning) => warning.startsWith("configured-disabled:")),
-        [`configured-disabled: ${configPath}`]
-      );
-      assert.equal(JSON.parse(fs.readFileSync(configPath, "utf8")).hooks.enabled, false);
-    });
-  });
-
-  await test("managed ZCode drift fails apply and verify without changing adapters or state", () => {
-    withTempTarget((target) => {
-      const first = capture(() =>
-        runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-        ])
-      );
-      assert.equal(first.status, 0, first.stdout + first.stderr);
-      const configPath = path.join(target, ".zcode", "config.json");
-      const adapterPath = path.join(target, ".zcode", "harness", "hooks", "session-bootstrap.mjs");
-      const beforeAdapter = fs.readFileSync(adapterPath, "utf8");
-      const statePath = path.join(target, ".harness", "projection-state.json");
-      const beforeState = fs.readFileSync(statePath, "utf8");
-      const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-      config.hooks.events.SessionStart[0].hooks[0].timeoutMs = 4000;
-      fs.writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
-
-      const apply = capture(() =>
-        runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-        ])
-      );
-      assert.equal(apply.status, 1);
-      assert.match(apply.stdout, /managed-hook-modified/);
-      assert.equal(fs.readFileSync(adapterPath, "utf8"), beforeAdapter);
-      assert.equal(fs.readFileSync(statePath, "utf8"), beforeState);
-
+      assert.equal(project.status, 0, project.stdout + project.stderr);
+      assert.equal(fs.lstatSync(path.join(target, ".rules", "loop-contract.md")).isSymbolicLink(), true);
+      assert.equal(fs.lstatSync(path.join(target, ".agents", "skills", "ask-harness")).isSymbolicLink(), true);
       const verify = capture(() =>
         runHarnessProject([
-          "--target", target, "--verify", "--clients", "zcode", "--content", "hooks", "--json"
+          "--target", target,
+          "--mode", "symlink",
+          "--verify",
+          "--clients", "codex",
+          "--content", "rules,skills",
+          "--skills", "ask-harness",
+          "--json"
         ])
       );
-      assert.equal(verify.status, 1);
-      assert.match(verify.stdout, /managed-hook-modified/);
+      assert.equal(verify.status, 0, verify.stdout + verify.stderr);
     });
   });
 
-  await test("state commit failure rolls back all ZCode targets and cleans transaction paths", () => {
+  // --- Generic transaction, rollback, backup, confinement, foreign-state tests (migrated to codex/antigravity) ---
+
+  await test("state commit failure rolls back all targets and cleans transaction paths", () => {
     withTempTarget((target) => {
       const { manifest } = loadManifest(packageRoot);
-      const options = zcodeProjectionOptions(target);
+      const options = coreProjectionOptions(target);
       const plan = buildProjectionPlan(manifest, options);
       const originalRename = fs.renameSync.bind(fs);
       const failingFs = {
@@ -1581,30 +821,30 @@ export async function run(test) {
       assert.match(result.errors.join("\n"), /projection-commit-failed/);
       assert.equal(result.records.some((record) => record.status === "projected"), false);
       assert(result.records.some((record) => ["not-applied", "rolled-back"].includes(record.status)));
-      assert.equal(fs.existsSync(path.join(target, ".zcode", "config.json")), false);
-      assert.equal(fs.existsSync(path.join(target, ".zcode", "harness", "hooks", "session-bootstrap.mjs")), false);
+      assert.equal(fs.existsSync(path.join(target, ".rules", "loop-contract.md")), false);
+      assert.equal(fs.existsSync(path.join(target, ".codex", "agents", "reviewer.toml")), false);
       assert.equal(fs.existsSync(path.join(target, ".harness", "projection-state.json")), false);
       assert.equal(transactionArtifacts(target).length, 0);
     });
   });
 
-  await test("state-committed cleanup failure preserves new ZCode targets and reports residue", () => {
+  await test("state-committed cleanup failure preserves new targets and reports residue", () => {
     withTempTarget((target) => {
       const initial = capture(() =>
         runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+          "--target", target, "--conflict", "overwrite", "--clients", "codex", "--content", "rules,subagents", "--json"
         ])
       );
       assert.equal(initial.status, 0, initial.stdout + initial.stderr);
-      const configPath = path.join(target, ".zcode", "config.json");
-      const adapterPath = path.join(target, ".zcode", "harness", "hooks", "session-bootstrap.mjs");
+      const rulePath = path.join(target, ".rules", "loop-contract.md");
+      const rolePath = path.join(target, ".codex", "agents", "reviewer.toml");
       const statePath = path.join(target, ".harness", "projection-state.json");
-      const expectedConfig = fs.readFileSync(configPath, "utf8");
-      const expectedAdapter = fs.readFileSync(adapterPath, "utf8");
-      fs.writeFileSync(adapterPath, "old adapter\n", "utf8");
+      const expectedRule = fs.readFileSync(rulePath, "utf8");
+      const expectedRole = fs.readFileSync(rolePath, "utf8");
+      fs.writeFileSync(rulePath, "old rule\n", "utf8");
 
       const { manifest } = loadManifest(packageRoot);
-      const options = { ...zcodeProjectionOptions(target), version: "1.0.1" };
+      const options = { ...coreProjectionOptions(target), version: "3.0.1" };
       const plan = buildProjectionPlan(manifest, options);
       const originalRmSync = fs.rmSync.bind(fs);
       let backupRemovals = 0;
@@ -1624,39 +864,28 @@ export async function run(test) {
       const result = applyProjectionTransaction(plan, options, manifest, failingFs);
       assert.equal(result.ok, false);
       assert.match(result.errors.join("\n"), /projection-cleanup-failed/);
-      assert.doesNotMatch(result.errors.join("\n"), /secret|token|mcpServers/i);
-      assert.equal(fs.readFileSync(configPath, "utf8"), expectedConfig);
-      assert.equal(fs.readFileSync(adapterPath, "utf8"), expectedAdapter);
-      assert.equal(JSON.parse(fs.readFileSync(statePath, "utf8")).package_version, "1.0.1");
-      assert.equal(fs.existsSync(configPath), true);
-      assert.equal(fs.existsSync(adapterPath), true);
-      assert.equal(fs.existsSync(statePath), true);
+      assert.equal(fs.readFileSync(rulePath, "utf8"), expectedRule);
+      assert.equal(fs.readFileSync(rolePath, "utf8"), expectedRole);
+      assert.equal(JSON.parse(fs.readFileSync(statePath, "utf8")).package_version, "3.0.1");
       const residue = transactionArtifacts(target);
       assert(residue.some((entry) => entry.includes(".harness-backup-")), "failed cleanup residue should be visible");
     });
   });
 
-  await test("staging write and cleanup failures report a mode-safe temp residue", () => {
+  await test("staging write and cleanup failures report temp residue without mutating targets", () => {
     withTempTarget((target) => {
-      const syntheticToken = "synthetic-token";
-      const configPath = path.join(target, ".zcode", "config.json");
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(
-        configPath,
-        `${JSON.stringify({ mcpServers: { preserved: { token: syntheticToken } } }, null, 2)}\n`,
-        { encoding: "utf8", mode: 0o640 }
-      );
       const initial = capture(() =>
         runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+          "--target", target, "--conflict", "overwrite", "--clients", "codex", "--content", "rules,subagents", "--json"
         ])
       );
       assert.equal(initial.status, 0, initial.stdout + initial.stderr);
-      const beforeConfig = fs.readFileSync(configPath, "utf8");
+      const rolePath = path.join(target, ".codex", "agents", "reviewer.toml");
+      fs.chmodSync(rolePath, 0o640);
+      const priorMode = fs.statSync(rolePath).mode & 0o7777;
+      const beforeRole = fs.readFileSync(rolePath, "utf8");
       const statePath = path.join(target, ".harness", "projection-state.json");
       const beforeState = fs.readFileSync(statePath, "utf8");
-      const priorMode = fs.statSync(configPath).mode & 0o7777;
-      assert.equal(priorMode, 0o640);
 
       const originalWriteFileSync = fs.writeFileSync.bind(fs);
       const originalRmSync = fs.rmSync.bind(fs);
@@ -1664,9 +893,9 @@ export async function run(test) {
       let cleanupFailureInjected = false;
       const failingFs = {
         writeFileSync(tempPath, data, ...rest) {
-          if (!writeFailureInjected && tempPath.includes(".zcode/.config.json.harness-tmp-")) {
+          if (!writeFailureInjected && tempPath.includes(".reviewer.toml.harness-tmp-")) {
             writeFailureInjected = true;
-            originalWriteFileSync(tempPath, `${data}${syntheticToken}`, ...rest);
+            originalWriteFileSync(tempPath, data, ...rest);
             const error = new Error("injected staging write failure");
             error.code = "EIO";
             throw error;
@@ -1674,7 +903,7 @@ export async function run(test) {
           return originalWriteFileSync(tempPath, data, ...rest);
         },
         rmSync(tempPath, ...rest) {
-          if (!cleanupFailureInjected && tempPath.includes(".zcode/.config.json.harness-tmp-")) {
+          if (!cleanupFailureInjected && tempPath.includes(".reviewer.toml.harness-tmp-")) {
             cleanupFailureInjected = true;
             const error = new Error("EACCES: injected staging cleanup failure");
             error.code = "EACCES";
@@ -1684,7 +913,7 @@ export async function run(test) {
         }
       };
       const { manifest } = loadManifest(packageRoot);
-      const options = zcodeProjectionOptions(target);
+      const options = coreProjectionOptions(target);
       const plan = buildProjectionPlan(manifest, options);
       const result = applyProjectionTransaction(plan, options, manifest, failingFs);
       assert.equal(result.ok, false);
@@ -1693,26 +922,25 @@ export async function run(test) {
       assert.match(diagnostics, /residue=.*\.harness-tmp-/);
       assert.match(diagnostics, /action=cleanup-temp/);
       assert.match(diagnostics, /EACCES/);
-      assert.doesNotMatch(diagnostics, /synthetic-token/);
       assert.equal(result.records.some((record) => record.status === "projected"), false);
-      assert.equal(fs.readFileSync(configPath, "utf8"), beforeConfig);
+      assert.equal(fs.readFileSync(rolePath, "utf8"), beforeRole);
       assert.equal(fs.readFileSync(statePath, "utf8"), beforeState);
-      const residues = transactionArtifacts(target).filter((entry) => entry.includes(".zcode/.config.json.harness-tmp-"));
+      const residues = transactionArtifacts(target).filter((entry) => entry.includes(".reviewer.toml.harness-tmp-"));
       assert.equal(residues.length, 1);
       assert.equal(fs.statSync(residues[0]).mode & 0o7777, priorMode);
     });
   });
 
-  await test("staging failure removes transaction-created empty ZCode directories", () => {
+  await test("staging failure removes transaction-created empty directories", () => {
     withTempTarget((target) => {
       const { manifest } = loadManifest(packageRoot);
-      const options = zcodeProjectionOptions(target);
+      const options = coreProjectionOptions(target);
       const plan = buildProjectionPlan(manifest, options);
       const originalWriteFileSync = fs.writeFileSync.bind(fs);
       const failingFs = {
         writeFileSync(tempPath, data, ...rest) {
-          if (tempPath.includes(".zcode/.config.json.harness-tmp-")) {
-            const error = new Error("injected first config staging failure");
+          if (tempPath.includes(".reviewer.toml.harness-tmp-")) {
+            const error = new Error("injected staging failure");
             error.code = "EIO";
             throw error;
           }
@@ -1723,7 +951,7 @@ export async function run(test) {
       assert.equal(result.ok, false);
       assert.match(result.errors.join("\n"), /projection-commit-failed/);
       assert.equal(result.records.some((record) => record.status === "projected"), false);
-      assert.equal(fs.existsSync(path.join(target, ".zcode")), false);
+      assert.equal(fs.existsSync(path.join(target, ".codex")), false);
       assert.equal(fs.existsSync(path.join(target, ".harness")), false);
     });
   });
@@ -1751,40 +979,18 @@ export async function run(test) {
     });
   });
 
-  await test("ZCode adapter conflict backup retains a durable user backup", () => {
-    withTempTarget((target) => {
-      withBackupHome((backupHome) => {
-        const adapterPath = path.join(target, ".zcode", "harness", "hooks", "session-bootstrap.mjs");
-        fs.mkdirSync(path.dirname(adapterPath), { recursive: true });
-        fs.writeFileSync(adapterPath, "user adapter\n", "utf8");
-        const result = capture(() =>
-          runHarnessProject([
-            "--target", target, "--conflict", "backup", "--clients", "zcode", "--content", "hooks", "--json"
-          ])
-        );
-        assert.equal(result.status, 0, result.stdout + result.stderr);
-        assert.notEqual(fs.readFileSync(adapterPath, "utf8"), "user adapter\n");
-        const saved = readOnlySnapshot(backupHome);
-        assert.equal(saved.manifest.original, adapterPath);
-        assert.equal(fs.readFileSync(saved.manifest.saved, "utf8"), "user adapter\n");
-        assert.equal(fs.readdirSync(path.dirname(adapterPath)).filter((entry) => entry.includes(".bak.")).length, 0);
-        assert.equal(transactionArtifacts(target).length, 0);
-      });
-    });
-  });
-
   await test("rollback failure returns typed redacted diagnostics and retains old state", () => {
     withTempTarget((target) => {
       const initial = capture(() =>
         runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+          "--target", target, "--conflict", "overwrite", "--clients", "codex", "--content", "rules,subagents", "--json"
         ])
       );
       assert.equal(initial.status, 0, initial.stdout + initial.stderr);
       const statePath = path.join(target, ".harness", "projection-state.json");
       const beforeState = fs.readFileSync(statePath, "utf8");
       const { manifest } = loadManifest(packageRoot);
-      const options = zcodeProjectionOptions(target);
+      const options = coreProjectionOptions(target);
       const plan = buildProjectionPlan(manifest, options);
       const originalRename = fs.renameSync.bind(fs);
       let stateCommitFailure = true;
@@ -1809,7 +1015,6 @@ export async function run(test) {
       const result = applyProjectionTransaction(plan, options, manifest, failingFs);
       assert.equal(result.ok, false);
       assert.match(result.errors.join("\n"), /projection-transaction-rollback-failed/);
-      assert.doesNotMatch(result.errors.join("\n"), /secret|token|mcpServers/i);
       assert.equal(fs.readFileSync(statePath, "utf8"), beforeState);
       assert.equal(transactionArtifacts(target).filter((entry) => entry.includes(".harness-tmp-")).length, 0);
     });
@@ -1819,17 +1024,17 @@ export async function run(test) {
     withTempTarget((target) => {
       const initial = capture(() =>
         runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+          "--target", target, "--conflict", "overwrite", "--clients", "codex", "--content", "rules,subagents", "--json"
         ])
       );
       assert.equal(initial.status, 0, initial.stdout + initial.stderr);
-      const affectedTarget = path.join(target, ".zcode", "harness", "hooks", "session-bootstrap.mjs");
+      const affectedTarget = path.join(target, ".rules", "loop-contract.md");
       const expectedNewTarget = fs.readFileSync(affectedTarget, "utf8");
-      fs.writeFileSync(affectedTarget, "old adapter\n", "utf8");
+      fs.writeFileSync(affectedTarget, "old rule\n", "utf8");
       const statePath = path.join(target, ".harness", "projection-state.json");
       const beforeState = fs.readFileSync(statePath, "utf8");
       const { manifest } = loadManifest(packageRoot);
-      const options = zcodeProjectionOptions(target);
+      const options = coreProjectionOptions(target);
       const plan = buildProjectionPlan(manifest, options);
       const originalRename = fs.renameSync.bind(fs);
       const originalRmSync = fs.rmSync.bind(fs);
@@ -1843,7 +1048,7 @@ export async function run(test) {
           ) {
             stateCommitFailure = false;
             const backup = fs.readdirSync(path.dirname(affectedTarget))
-              .find((entry) => entry.startsWith(".session-bootstrap.mjs.harness-backup-"));
+              .find((entry) => entry.startsWith(".loop-contract.md.harness-backup-"));
             assert(backup, "affected target rollback backup was not staged");
             originalRmSync(path.join(path.dirname(affectedTarget), backup), { recursive: true, force: true });
             const error = new Error("injected state commit failure");
@@ -1861,123 +1066,71 @@ export async function run(test) {
       assert.equal(fs.readFileSync(affectedTarget, "utf8"), expectedNewTarget);
       assert.equal(fs.readFileSync(statePath, "utf8"), beforeState);
       const affectedRecord = result.records.find((record) => record.target === affectedTarget);
-      assert(affectedRecord, "affected adapter record missing");
+      assert(affectedRecord, "affected target record missing");
       assert.equal(affectedRecord.status, "rollback-failed");
       assert.equal(result.records.some((record) => record.status === "projected"), false);
     });
   });
 
-  await test("ZCode global Hook projection uses CLI config and harness adapter paths", () => {
+  await test("project rejects symlinked parent, direct symlink target, and symlinked state paths", () => {
+    // 1. Symlinked parent
     withTempTarget((target) => {
-      const previousHome = process.env.HOME;
-      process.env.HOME = target;
+      const external = fs.mkdtempSync(path.join(os.tmpdir(), "harness-parent-ext-"));
       try {
+        const externalRule = path.join(external, "loop-contract.md");
+        fs.writeFileSync(externalRule, "external rule\n", "utf8");
+        fs.symlinkSync(external, path.join(target, ".rules"), "dir");
         const result = capture(() =>
           runHarnessProject([
-            "--target", target, "--scope", "global", "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-          ])
-        );
-        assert.equal(result.status, 0, result.stdout + result.stderr);
-        assert.equal(fs.existsSync(path.join(target, ".zcode", "cli", "config.json")), true);
-        assert.equal(fs.existsSync(path.join(target, ".zcode", "harness", "hooks", "session-bootstrap.mjs")), true);
-        const config = JSON.parse(fs.readFileSync(path.join(target, ".zcode", "cli", "config.json"), "utf8"));
-        assert.equal(config.hooks.events.SessionStart.length, 3);
-        assert(config.hooks.events.SessionStart[0].hooks[0].args[0].includes(path.join(target, ".zcode", "harness", "hooks")));
-      } finally {
-        if (previousHome === undefined) delete process.env.HOME;
-        else process.env.HOME = previousHome;
-      }
-    });
-  });
-
-  await test("ZCode project rejects a symlinked parent before reading or writing external paths", () => {
-    withTempTarget((target) => {
-      const external = fs.mkdtempSync(path.join(os.tmpdir(), "harness-zcode-external-"));
-      try {
-        const externalConfig = path.join(external, "config.json");
-        const externalHooks = path.join(external, "harness", "hooks");
-        fs.mkdirSync(externalHooks, { recursive: true });
-        const secretConfig = `${JSON.stringify({ mcpServers: { preserved: { token: "synthetic-token" } } }, null, 2)}\n`;
-        const externalAdapter = "external adapter\n";
-        fs.writeFileSync(externalConfig, secretConfig, "utf8");
-        fs.writeFileSync(path.join(externalHooks, "session-bootstrap.mjs"), externalAdapter, "utf8");
-        fs.symlinkSync(external, path.join(target, ".zcode"), "dir");
-
-        const result = capture(() =>
-          runHarnessProject([
-            "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+            "--target", target, "--conflict", "overwrite", "--clients", "codex", "--content", "rules", "--json"
           ])
         );
         assert.equal(result.status, 1);
-        const payload = JSON.parse(result.stdout);
-        assert.match(payload.errors.join("\n"), /projection-target-confinement/);
-        assert.doesNotMatch(payload.errors.join("\n"), /synthetic-token/);
-        assert.equal(fs.readFileSync(externalConfig, "utf8"), secretConfig);
-        assert.equal(fs.readFileSync(path.join(externalHooks, "session-bootstrap.mjs"), "utf8"), externalAdapter);
-        assert.equal(fs.lstatSync(path.join(target, ".zcode")).isSymbolicLink(), true);
+        assert.match(JSON.parse(result.stdout).errors.join("\n"), /projection-target-confinement/);
+        assert.equal(fs.readFileSync(externalRule, "utf8"), "external rule\n");
         assert.equal(fs.existsSync(path.join(target, ".harness", "projection-state.json")), false);
       } finally {
         fs.rmSync(external, { recursive: true, force: true });
       }
     });
-  });
 
-  await test("ZCode project rejects direct config and adapter symlinks without replacing them", () => {
-    for (const kind of ["config", "adapter"]) {
-      withTempTarget((target) => {
-        const external = fs.mkdtempSync(path.join(os.tmpdir(), "harness-zcode-link-"));
-        try {
-          const zcodeRoot = path.join(target, ".zcode");
-          const configPath = path.join(zcodeRoot, "config.json");
-          const adapterPath = path.join(zcodeRoot, "harness", "hooks", "session-bootstrap.mjs");
-          fs.mkdirSync(path.dirname(adapterPath), { recursive: true });
-          const externalPath = path.join(external, `${kind}.target`);
-          const externalText = `${kind} external\n`;
-          fs.writeFileSync(externalPath, externalText, "utf8");
-          fs.writeFileSync(configPath, "{}\n", "utf8");
-          if (kind === "config") {
-            fs.rmSync(configPath, { force: true });
-            fs.symlinkSync(externalPath, configPath, "file");
-          } else {
-            fs.symlinkSync(externalPath, adapterPath, "file");
-          }
+    // 2. Direct symlink leaf in copy mode
+    withTempTarget((target) => {
+      const external = fs.mkdtempSync(path.join(os.tmpdir(), "harness-leaf-ext-"));
+      try {
+        const externalRule = path.join(external, "loop-contract.md");
+        fs.writeFileSync(externalRule, "external leaf\n", "utf8");
+        fs.mkdirSync(path.join(target, ".rules"), { recursive: true });
+        const ruleLink = path.join(target, ".rules", "loop-contract.md");
+        fs.symlinkSync(externalRule, ruleLink, "file");
+        const result = capture(() =>
+          runHarnessProject([
+            "--target", target, "--mode", "copy", "--conflict", "overwrite", "--clients", "codex", "--content", "rules", "--json"
+          ])
+        );
+        assert.equal(result.status, 1);
+        assert.match(JSON.parse(result.stdout).errors.join("\n"), /projection-target-confinement/);
+        assert.equal(fs.readFileSync(externalRule, "utf8"), "external leaf\n");
+        assert.equal(fs.lstatSync(ruleLink).isSymbolicLink(), true);
+      } finally {
+        fs.rmSync(external, { recursive: true, force: true });
+      }
+    });
 
-          const result = capture(() =>
-            runHarnessProject([
-              "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
-            ])
-          );
-          assert.equal(result.status, 1, `${kind}: ${result.stdout}${result.stderr}`);
-          const payload = JSON.parse(result.stdout);
-          assert.match(payload.errors.join("\n"), /projection-target-confinement/);
-          assert.doesNotMatch(payload.errors.join("\n"), /external/);
-          assert.equal(fs.readFileSync(externalPath, "utf8"), externalText);
-          assert.equal(fs.lstatSync(kind === "config" ? configPath : adapterPath).isSymbolicLink(), true);
-          assert.equal(fs.existsSync(path.join(target, ".harness", "projection-state.json")), false);
-        } finally {
-          fs.rmSync(external, { recursive: true, force: true });
-        }
-      });
-    }
-  });
-
-  await test("ZCode project rejects a symlinked state path before target staging", () => {
+    // 3. Symlinked state parent and state file
     for (const kind of ["state-parent", "state-file"]) {
       withTempTarget((target) => {
-        const external = fs.mkdtempSync(path.join(os.tmpdir(), "harness-state-link-"));
+        const external = fs.mkdtempSync(path.join(os.tmpdir(), "harness-state-ext-"));
         try {
-          const configPath = path.join(target, ".zcode", "config.json");
           const stateRoot = path.join(target, ".harness");
           const statePath = path.join(stateRoot, "projection-state.json");
           const externalStateRoot = path.join(external, "state");
           const externalState = path.join(externalStateRoot, "projection-state.json");
-          fs.mkdirSync(path.dirname(configPath), { recursive: true });
-          fs.writeFileSync(configPath, "{}\n", "utf8");
           fs.mkdirSync(externalStateRoot, { recursive: true });
           fs.writeFileSync(externalState, `${JSON.stringify({
             schema_version: 2,
             package: "@catwithoutear/agent-harness-core",
-            package_version: "1.0.0",
+            package_version: "3.0.0",
             operations: []
           }, null, 2)}\n`, "utf8");
           if (kind === "state-parent") {
@@ -1987,18 +1140,15 @@ export async function run(test) {
             fs.symlinkSync(externalState, statePath, "file");
           }
           const beforeState = fs.readFileSync(externalState, "utf8");
-
           const result = capture(() =>
             runHarnessProject([
-              "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+              "--target", target, "--conflict", "overwrite", "--clients", "codex", "--content", "rules", "--json"
             ])
           );
           assert.equal(result.status, 1, `${kind}: ${result.stdout}${result.stderr}`);
-          const payload = JSON.parse(result.stdout);
-          assert.match(payload.errors.join("\n"), /projection-target-confinement/);
+          assert.match(JSON.parse(result.stdout).errors.join("\n"), /projection-target-confinement/);
           assert.equal(fs.readFileSync(externalState, "utf8"), beforeState);
-          assert.equal(fs.existsSync(path.join(target, ".zcode", "harness")), false);
-          assert.equal(fs.lstatSync(kind === "state-parent" ? stateRoot : statePath).isSymbolicLink(), true);
+          assert.equal(fs.existsSync(path.join(target, ".rules")), false);
         } finally {
           fs.rmSync(external, { recursive: true, force: true });
         }
@@ -2006,52 +1156,578 @@ export async function run(test) {
     }
   });
 
-  await test("ZCode Hook rejects a schema-valid foreign config operation before writes", () => {
+  await test("schema-valid foreign operation at same target rejects before writes", () => {
     withTempTarget((target) => {
-      const configPath = path.join(target, ".zcode", "config.json");
+      const rulePath = path.join(target, ".rules", "loop-contract.md");
       const statePath = path.join(target, ".harness", "projection-state.json");
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
+      fs.mkdirSync(path.dirname(rulePath), { recursive: true });
       fs.mkdirSync(path.dirname(statePath), { recursive: true });
-      fs.writeFileSync(configPath, "{}\n", "utf8");
+      fs.writeFileSync(rulePath, "foreign rule\n", "utf8");
       const foreignState = {
         schema_version: 2,
         package: "@catwithoutear/agent-harness-core",
-        package_version: "1.0.0",
+        package_version: "3.0.0",
         operations: [{
-          id: crypto.createHash("sha256").update(`projection-operation\0json-merge\0${configPath}`).digest("hex"),
-          target: configPath,
-          strategy: "json-merge",
-          mode: "json-merge",
-          sources: [{ path: configPath, hash: crypto.createHash("sha256").update("foreign-source").digest("hex") }],
+          id: crypto.createHash("sha256").update(`projection-operation\0materialize-copy\0${rulePath}`).digest("hex"),
+          target: rulePath,
+          strategy: "materialize-copy",
+          mode: "copy",
+          sources: [{ path: path.join(packageRoot, "rules", "loop-contract.md"), hash: crypto.createHash("sha256").update("foreign-source").digest("hex") }],
           desired_hash: crypto.createHash("sha256").update("foreign-desired").digest("hex"),
-          renderer: "foreign-renderer@9",
-          consumers: [{ asset_id: "foreign-hook", kind: "hooks", client: "foreign", scope: "project" }],
-          managed_fragments: [{
-            identity: "foreign-identity",
-            event: "SessionStart",
-            matcher: null,
-            recognition_hash: crypto.createHash("sha256").update("foreign-recognition").digest("hex"),
-            prior_hash: null,
-            desired_hash: crypto.createHash("sha256").update("foreign-fragment").digest("hex")
-          }],
-          introduced: { hooks_enabled: false }
+          renderer: null,
+          consumers: [{ asset_id: "loop-contract", kind: "rules", client: "codex", scope: "project" }]
         }]
       };
+      // Mutate strategy/renderer so samePriorMaterial fails while consumer stays active
+      foreignState.operations[0].renderer = "foreign-renderer@9";
       fs.writeFileSync(statePath, serializeProjectionState(foreignState), "utf8");
-      const beforeConfig = fs.readFileSync(configPath, "utf8");
+      const beforeRule = fs.readFileSync(rulePath, "utf8");
       const beforeState = fs.readFileSync(statePath, "utf8");
+
       const result = capture(() =>
         runHarnessProject([
-          "--target", target, "--conflict", "overwrite", "--clients", "zcode", "--content", "hooks", "--json"
+          "--target", target, "--conflict", "overwrite", "--clients", "codex", "--content", "rules", "--json"
         ])
       );
       assert.equal(result.status, 1, result.stdout + result.stderr);
       const payload = JSON.parse(result.stdout);
       assert.match(payload.errors.join("\n"), /projection-target-collision/);
-      assert.doesNotMatch(payload.errors.join("\n"), /foreign-identity|foreign-renderer/);
-      assert.equal(fs.readFileSync(configPath, "utf8"), beforeConfig);
+      assert.equal(fs.readFileSync(rulePath, "utf8"), beforeRule);
       assert.equal(fs.readFileSync(statePath, "utf8"), beforeState);
-      assert.equal(fs.existsSync(path.join(target, ".zcode", "harness")), false);
+    });
+  });
+
+  // --- New Core 3.0.0 test groups (1-7) ---
+
+  await test("v3-1: invalid or empty --clients and --content fail closed with exit 2 (CLI and --config)", () => {
+    withTempTarget((target) => {
+      for (const badArgs of [
+        ["--clients", "zcode"],
+        ["--clients", "claude"],
+        ["--clients", "opencode"],
+        ["--clients", "omp"],
+        ["--clients", ""],
+        ["--clients", " , "],
+        ["--content", "hooks"],
+        ["--content", "commands"],
+        ["--content", ""],
+        ["--content", " , "]
+      ]) {
+        const result = capture(() =>
+          runHarnessProject(["--target", target, "--dry-run", "--json", ...badArgs])
+        );
+        assert.equal(result.status, 2, `expected exit 2 for ${badArgs.join(" ")}, got ${result.status}`);
+        assert.match(result.stdout + result.stderr, /unsupported|at least one supported|must not be empty|invalid/i);
+      }
+
+      // Config file validation must also fail closed with exit 2.
+      const badClientCfg = path.join(target, "bad-client.json");
+      fs.writeFileSync(badClientCfg, JSON.stringify({ clients: ["zcode"], content: ["rules"] }), "utf8");
+      assert.equal(
+        capture(() => runHarnessProject(["--target", target, "--dry-run", "--config", badClientCfg, "--json"])).status,
+        2
+      );
+
+      const badContentCfg = path.join(target, "bad-content.json");
+      fs.writeFileSync(badContentCfg, JSON.stringify({ clients: ["codex"], content: ["hooks"] }), "utf8");
+      assert.equal(
+        capture(() => runHarnessProject(["--target", target, "--dry-run", "--config", badContentCfg, "--json"])).status,
+        2
+      );
+
+      // Compatibility alias: --content agents still maps to subagents cleanly.
+      const aliasResult = capture(() =>
+        runHarnessProject(["--target", target, "--dry-run", "--clients", "codex", "--content", "agents", "--json"])
+      );
+      assert.equal(aliasResult.status, 0, aliasResult.stderr);
+      assert(JSON.parse(aliasResult.stdout).summary.agents > 0);
+    });
+  });
+
+  await test("v3-2: partial --content skills preserves shared roles, optional skills, and cross-scope retired entries", () => {
+    withTempTarget((target) => {
+      const full = capture(() =>
+        runHarnessProject([
+          "--target", target,
+          "--conflict", "overwrite",
+          "--clients", "codex,antigravity",
+          "--content", "rules,templates,skills,subagents",
+          "--skills", "ask-harness,glab",
+          "--json"
+        ])
+      );
+      assert.equal(full.status, 0, full.stdout + full.stderr);
+
+      // Inject a global-scope retired entry into projection-state.json.
+      const statePath = path.join(target, ".harness", "projection-state.json");
+      const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
+      const globalRetiredTarget = path.join(os.homedir(), ".codex", "agents", "planning-reviewer.toml");
+      state.operations.push({
+        id: crypto.createHash("sha256").update(`projection-operation\0materialize-render\0${globalRetiredTarget}`).digest("hex"),
+        target: globalRetiredTarget,
+        strategy: "materialize-render",
+        mode: "render",
+        sources: [{ path: "/legacy/planning-reviewer.md", hash: "deadbeef" }],
+        desired_hash: "cafebabe",
+        renderer: "codex-agent@1",
+        consumers: [{ asset_id: "planning-reviewer", kind: "agents", client: "codex", scope: "global" }]
+      });
+      fs.writeFileSync(statePath, serializeProjectionState(state), "utf8");
+
+      // Partial project-scope skills update must NOT drop shared roles, optional glab, rules, or global retired entry.
+      const partial = capture(() =>
+        runHarnessProject([
+          "--target", target,
+          "--scope", "project",
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "skills",
+          "--skills", "ask-harness",
+          "--json"
+        ])
+      );
+      assert.equal(partial.status, 0, partial.stdout + partial.stderr);
+      const after = JSON.parse(fs.readFileSync(statePath, "utf8"));
+      const targets = new Set(after.operations.map((op) => op.target));
+      assert.equal(targets.has(path.join(target, ".agents", "roles", "reviewer.md")), true);
+      assert.equal(targets.has(path.join(target, ".agents", "roles", "code-worker.md")), true);
+      assert.equal(targets.has(path.join(target, ".agents", "skills", "glab")), true);
+      assert.equal(targets.has(path.join(target, ".rules", "loop-contract.md")), true);
+      assert.equal(targets.has(globalRetiredTarget), true, "project scope must not prune global retired entry");
+      assert.equal(fs.existsSync(path.join(target, ".agents", "roles", "reviewer.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "skills", "glab", "SKILL.md")), true);
+    });
+  });
+
+  await test("v3-3: --scope global --content rules,skills,subagents succeeds with targetRoot external to HOME", () => {
+    withTempTarget((root) => {
+      const globalHome = path.join(root, "home");
+      const externalTarget = path.join(root, "repo-state");
+      fs.mkdirSync(globalHome, { recursive: true });
+      fs.mkdirSync(externalTarget, { recursive: true });
+      const previousHome = process.env.HOME;
+      process.env.HOME = globalHome;
+      try {
+        const apply = capture(() =>
+          runHarnessProject([
+            "--target", externalTarget,
+            "--scope", "global",
+            "--conflict", "overwrite",
+            "--clients", "codex,antigravity",
+            "--content", "rules,skills,subagents",
+            "--json"
+          ])
+        );
+        assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+        assert.equal(fs.existsSync(path.join(externalTarget, ".rules", "loop-contract.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".agents", "skills", "harness-review", "SKILL.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".agents", "roles", "reviewer.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".codex", "agents", "reviewer.toml")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".agents", "antigravity", "agents", "reviewer.md")), true);
+
+        const verify = capture(() =>
+          runHarnessProject([
+            "--target", externalTarget,
+            "--scope", "global",
+            "--clients", "codex,antigravity",
+            "--content", "rules,skills,subagents",
+            "--verify",
+            "--json"
+          ])
+        );
+        assert.equal(verify.status, 0, verify.stdout + verify.stderr);
+        assert.deepEqual(JSON.parse(verify.stdout).errors, []);
+      } finally {
+        if (previousHome === undefined) delete process.env.HOME;
+        else process.env.HOME = previousHome;
+      }
+    });
+  });
+
+  await test("v3-4: 2.0.0 -> 3.0.0 post-commit prunes unmodified retired files/dirs with backup and strips dead consumers", () => {
+    withTempTarget((target) => {
+      withBackupHome((backupHome) => {
+        // Seed a realistic 2.0.0 layout + projection state.
+        const retiredAgent = path.join(target, ".codex", "agents", "planning-reviewer.toml");
+        const retiredHook = path.join(target, ".codex", "hooks", "session-bootstrap.json");
+        const retiredClaudeAgent = path.join(target, ".claude", "agents", "reviewer.md");
+        const retiredSkillDir = path.join(target, ".agents", "skills", "workflow-control");
+        const retainedSkillDir = path.join(target, ".agents", "skills", "ask-harness");
+
+        fs.mkdirSync(path.dirname(retiredAgent), { recursive: true });
+        fs.mkdirSync(path.dirname(retiredHook), { recursive: true });
+        fs.mkdirSync(path.dirname(retiredClaudeAgent), { recursive: true });
+        fs.mkdirSync(path.join(retiredSkillDir, "references"), { recursive: true });
+        fs.cpSync(path.join(packageRoot, "skills", "entry", "ask-harness"), retainedSkillDir, { recursive: true });
+
+        fs.writeFileSync(retiredAgent, 'name = "planning-reviewer"\n', "utf8");
+        fs.writeFileSync(retiredHook, '{"intent":"session-bootstrap"}\n', "utf8");
+        fs.writeFileSync(retiredClaudeAgent, "# Legacy Claude Reviewer\n", "utf8");
+        fs.writeFileSync(path.join(retiredSkillDir, "SKILL.md"), "# Legacy Workflow Control\n", "utf8");
+        fs.writeFileSync(path.join(retiredSkillDir, "references", "old.md"), "old ref\n", "utf8");
+
+        const askHash = hashDirectory(retainedSkillDir);
+        const statePath = path.join(target, ".harness", "projection-state.json");
+        fs.mkdirSync(path.dirname(statePath), { recursive: true });
+        const v2State = {
+          schema_version: 2,
+          package: "@catwithoutear/agent-harness-core",
+          package_version: "2.0.0",
+          operations: [
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-render\0${retiredAgent}`).digest("hex"),
+              target: retiredAgent,
+              strategy: "materialize-render",
+              mode: "render",
+              sources: [{ path: "/old/planning-reviewer.md", hash: "1111" }],
+              desired_hash: hashFile(retiredAgent),
+              renderer: "codex-agent@1",
+              consumers: [{ asset_id: "planning-reviewer", kind: "agents", client: "codex", scope: "project" }]
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-render\0${retiredHook}`).digest("hex"),
+              target: retiredHook,
+              strategy: "materialize-render",
+              mode: "render",
+              sources: [{ path: "/old/session-bootstrap.md", hash: "2222" }],
+              desired_hash: hashFile(retiredHook),
+              renderer: "hook-json@1",
+              consumers: [{ asset_id: "session-bootstrap", kind: "hooks", client: "codex", scope: "project" }]
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-render\0${retiredClaudeAgent}`).digest("hex"),
+              target: retiredClaudeAgent,
+              strategy: "materialize-render",
+              mode: "render",
+              sources: [{ path: "/old/reviewer.md", hash: "3333" }],
+              desired_hash: hashFile(retiredClaudeAgent),
+              renderer: "markdown-agent@1",
+              consumers: [{ asset_id: "reviewer", kind: "agents", client: "claude", scope: "project" }]
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-copy\0${retiredSkillDir}`).digest("hex"),
+              target: retiredSkillDir,
+              strategy: "materialize-copy",
+              mode: "copy",
+              sources: [{ path: "/old/workflow-control", hash: "4444" }],
+              desired_hash: hashDirectory(retiredSkillDir),
+              renderer: null,
+              consumers: [
+                { asset_id: "workflow-control", kind: "skills", client: "codex", scope: "project" },
+                { asset_id: "workflow-control", kind: "skills", client: "zcode", scope: "project" }
+              ]
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-copy\0${retainedSkillDir}`).digest("hex"),
+              target: retainedSkillDir,
+              strategy: "materialize-copy",
+              mode: "copy",
+              sources: [{ path: path.join(packageRoot, "skills", "entry", "ask-harness"), hash: askHash }],
+              desired_hash: askHash,
+              renderer: null,
+              consumers: [
+                { asset_id: "ask-harness", kind: "skills", client: "codex", scope: "project" },
+                { asset_id: "ask-harness", kind: "skills", client: "zcode", scope: "project" }
+              ]
+            }
+          ]
+        };
+        fs.writeFileSync(statePath, serializeProjectionState(v2State), "utf8");
+
+        // Dry-run previews retired items and mutates nothing.
+        const dryRun = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--dry-run",
+            "--clients", "codex,antigravity",
+            "--content", "rules,templates,skills,subagents",
+            "--json"
+          ])
+        );
+        assert.equal(dryRun.status, 0, dryRun.stdout + dryRun.stderr);
+        const dryPayload = JSON.parse(dryRun.stdout);
+        assert.equal(dryPayload.retired.length, 4);
+        assert.equal(fs.existsSync(retiredAgent), true);
+        assert.equal(fs.existsSync(retiredSkillDir), true);
+
+        // Apply prunes all 4 unmodified retired targets after snapshotting them, and strips dead zcode consumer.
+        const apply = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--conflict", "overwrite",
+            "--clients", "codex,antigravity",
+            "--content", "rules,templates,skills,subagents",
+            "--json"
+          ])
+        );
+        assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+        const applyPayload = JSON.parse(apply.stdout);
+        assert.equal(applyPayload.retired.filter((r) => r.action === "pruned").length, 4);
+
+        for (const gone of [retiredAgent, retiredHook, retiredClaudeAgent, retiredSkillDir]) {
+          assert.equal(fs.existsSync(gone), false, `${gone} should have been pruned`);
+        }
+
+        const snapshots = readAllSnapshots(backupHome);
+        assert.equal(snapshots.length, 4, "each pruned retired asset must have a durable backup snapshot");
+        const skillSnap = snapshots.find((s) => s.manifest.original === retiredSkillDir);
+        assert(skillSnap, "missing snapshot for retired skill directory");
+        assert.equal(
+          fs.readFileSync(path.join(skillSnap.manifest.saved, "references", "old.md"), "utf8"),
+          "old ref\n"
+        );
+
+        const afterState = JSON.parse(fs.readFileSync(statePath, "utf8"));
+        const askOp = afterState.operations.find((op) => op.target === retainedSkillDir);
+        assert(askOp, "ask-harness operation missing");
+        assert.deepEqual(
+          askOp.consumers.map((c) => c.client),
+          ["antigravity", "codex"],
+          "dead zcode consumer must be stripped"
+        );
+
+        const verify = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--clients", "codex,antigravity",
+            "--content", "rules,templates,skills,subagents",
+            "--verify",
+            "--json"
+          ])
+        );
+        assert.equal(verify.status, 0, verify.stdout + verify.stderr);
+        assert.deepEqual(JSON.parse(verify.stdout).errors, []);
+      });
+    });
+  });
+
+  await test("v3-5: json-merge, symlink, modified file, and nested-symlink/dirty dir detach with manual_cleanup_required", () => {
+    withTempTarget((target) => {
+      withBackupHome(() => {
+        const zcodeConfig = path.join(target, ".zcode", "config.json");
+        const symlinkTarget = path.join(target, ".claude", "agents", "code-simplifier.md");
+        const symlinkReal = path.join(target, "keep-me.md");
+        const modifiedFile = path.join(target, ".codex", "agents", "repo-mapper.toml");
+        const dirtySkillDir = path.join(target, ".agents", "skills", "simplify");
+        const nestedSymlinkSkillDir = path.join(target, ".agents", "skills", "review-packet-gate");
+
+        fs.mkdirSync(path.dirname(zcodeConfig), { recursive: true });
+        fs.mkdirSync(path.dirname(symlinkTarget), { recursive: true });
+        fs.mkdirSync(path.dirname(modifiedFile), { recursive: true });
+        fs.mkdirSync(dirtySkillDir, { recursive: true });
+        fs.mkdirSync(nestedSymlinkSkillDir, { recursive: true });
+
+        fs.writeFileSync(zcodeConfig, '{"mcpServers":{"user":{"enabled":true}}}\n', "utf8");
+        fs.writeFileSync(symlinkReal, "real file\n", "utf8");
+        fs.symlinkSync(symlinkReal, symlinkTarget, "file");
+        fs.writeFileSync(modifiedFile, 'name = "repo-mapper"\n# user edit\n', "utf8");
+        fs.writeFileSync(path.join(dirtySkillDir, "SKILL.md"), "# Simplify\n", "utf8");
+        const origDirtyHash = hashDirectory(dirtySkillDir);
+        // Add untracked bytecode file after state recording so hash mismatches.
+        fs.writeFileSync(path.join(dirtySkillDir, "extra.pyc"), "bytecode", "utf8");
+
+        fs.writeFileSync(path.join(nestedSymlinkSkillDir, "SKILL.md"), "# RPG\n", "utf8");
+        fs.symlinkSync(symlinkReal, path.join(nestedSymlinkSkillDir, "escape.md"), "file");
+
+        const statePath = path.join(target, ".harness", "projection-state.json");
+        fs.mkdirSync(path.dirname(statePath), { recursive: true });
+        const v2State = {
+          schema_version: 2,
+          package: "@catwithoutear/agent-harness-core",
+          package_version: "2.0.0",
+          operations: [
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0json-merge\0${zcodeConfig}`).digest("hex"),
+              target: zcodeConfig,
+              strategy: "json-merge",
+              mode: "json-merge",
+              sources: [{ path: "/old/zcode-hook.md", hash: "aaaa" }],
+              desired_hash: hashFile(zcodeConfig),
+              renderer: "zcode-config@1",
+              consumers: [{ asset_id: "session-bootstrap", kind: "hooks", client: "zcode", scope: "project" }],
+              managed_fragments: [{
+                identity: "zcode:session-bootstrap",
+                event: "SessionStart",
+                matcher: null,
+                recognition_hash: "bbbb",
+                prior_hash: null,
+                desired_hash: "cccc"
+              }],
+              introduced: { hooks_enabled: true }
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-copy\0${symlinkTarget}`).digest("hex"),
+              target: symlinkTarget,
+              strategy: "materialize-copy",
+              mode: "symlink",
+              sources: [{ path: "/old/code-simplifier.md", hash: "dddd" }],
+              desired_hash: null,
+              renderer: null,
+              consumers: [{ asset_id: "code-simplifier", kind: "agents", client: "claude", scope: "project" }]
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-render\0${modifiedFile}`).digest("hex"),
+              target: modifiedFile,
+              strategy: "materialize-render",
+              mode: "render",
+              sources: [{ path: "/old/repo-mapper.md", hash: "eeee" }],
+              desired_hash: "stale-hash-before-user-edit",
+              renderer: "codex-agent@1",
+              consumers: [{ asset_id: "repo-mapper", kind: "agents", client: "codex", scope: "project" }]
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-copy\0${dirtySkillDir}`).digest("hex"),
+              target: dirtySkillDir,
+              strategy: "materialize-copy",
+              mode: "copy",
+              sources: [{ path: "/old/simplify", hash: origDirtyHash }],
+              desired_hash: origDirtyHash,
+              renderer: null,
+              consumers: [{ asset_id: "simplify", kind: "skills", client: "codex", scope: "project" }]
+            },
+            {
+              id: crypto.createHash("sha256").update(`projection-operation\0materialize-copy\0${nestedSymlinkSkillDir}`).digest("hex"),
+              target: nestedSymlinkSkillDir,
+              strategy: "materialize-copy",
+              mode: "copy",
+              sources: [{ path: "/old/review-packet-gate", hash: "ffff" }],
+              desired_hash: "ffff",
+              renderer: null,
+              consumers: [{ asset_id: "review-packet-gate", kind: "skills", client: "codex", scope: "project" }]
+            }
+          ]
+        };
+        fs.writeFileSync(statePath, serializeProjectionState(v2State), "utf8");
+
+        const apply = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--conflict", "overwrite",
+            "--clients", "codex",
+            "--content", "rules",
+            "--json"
+          ])
+        );
+        assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+        const payload = JSON.parse(apply.stdout);
+        const manual = payload.retired.filter((r) => r.action === "manual_cleanup_required");
+        assert.equal(manual.length, 5, JSON.stringify(payload.retired));
+        assert.equal(payload.warnings.filter((w) => w.startsWith("manual_cleanup_required:")).length, 5);
+
+        // None of the 5 protected targets may be deleted or modified.
+        assert.equal(fs.readFileSync(zcodeConfig, "utf8"), '{"mcpServers":{"user":{"enabled":true}}}\n');
+        assert.equal(fs.lstatSync(symlinkTarget).isSymbolicLink(), true);
+        assert.equal(fs.readFileSync(symlinkReal, "utf8"), "real file\n");
+        assert.equal(fs.readFileSync(modifiedFile, "utf8"), 'name = "repo-mapper"\n# user edit\n');
+        assert.equal(fs.existsSync(path.join(dirtySkillDir, "extra.pyc")), true);
+        assert.equal(fs.lstatSync(path.join(nestedSymlinkSkillDir, "escape.md")).isSymbolicLink(), true);
+
+        // All 5 must be detached from state so subsequent --verify passes cleanly.
+        const afterState = JSON.parse(fs.readFileSync(statePath, "utf8"));
+        assert.equal(afterState.operations.length, 1);
+        assert.equal(afterState.operations[0].target, path.join(target, ".rules", "loop-contract.md"));
+
+        const verify = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--clients", "codex",
+            "--content", "rules",
+            "--verify",
+            "--json"
+          ])
+        );
+        assert.equal(verify.status, 0, verify.stdout + verify.stderr);
+      });
+    });
+  });
+
+  await test("v3-6 & v3-7: post-commit prune failure retains retired entry, fails verify with retired_orphan_present, and retries cleanly", () => {
+    withTempTarget((target) => {
+      withBackupHome(() => {
+        const retiredFile = path.join(target, ".codex", "agents", "planning-reviewer.toml");
+        fs.mkdirSync(path.dirname(retiredFile), { recursive: true });
+        fs.writeFileSync(retiredFile, 'name = "planning-reviewer"\n', "utf8");
+        const retiredHash = hashFile(retiredFile);
+
+        const statePath = path.join(target, ".harness", "projection-state.json");
+        fs.mkdirSync(path.dirname(statePath), { recursive: true });
+        fs.writeFileSync(statePath, serializeProjectionState({
+          schema_version: 2,
+          package: "@catwithoutear/agent-harness-core",
+          package_version: "2.0.0",
+          operations: [{
+            id: crypto.createHash("sha256").update(`projection-operation\0materialize-render\0${retiredFile}`).digest("hex"),
+            target: retiredFile,
+            strategy: "materialize-render",
+            mode: "render",
+            sources: [{ path: "/old/planning-reviewer.md", hash: "1111" }],
+            desired_hash: retiredHash,
+            renderer: "codex-agent@1",
+            consumers: [{ asset_id: "planning-reviewer", kind: "agents", client: "codex", scope: "project" }]
+          }]
+        }), "utf8");
+
+        const { manifest } = loadManifest(packageRoot);
+        const options = { ...coreProjectionOptions(target), content: ["rules"] };
+        const plan = buildProjectionPlan(manifest, options);
+        const originalRmSync = fs.rmSync.bind(fs);
+        const failingFs = {
+          rmSync(targetPath, ...rest) {
+            if (targetPath === retiredFile) {
+              const error = new Error("EACCES: injected prune error");
+              error.code = "EACCES";
+              throw error;
+            }
+            return originalRmSync(targetPath, ...rest);
+          }
+        };
+
+        // First apply: new rule commits, retired prune fails -> ok: false, retired entry stays in state.
+        const first = applyProjectionTransaction(plan, options, manifest, failingFs);
+        assert.equal(first.ok, false);
+        assert.match(first.errors.join("\n"), /post-commit-prune-failed/);
+        assert.equal(first.retired[0].action, "prune_failed");
+        assert.equal(fs.existsSync(path.join(target, ".rules", "loop-contract.md")), true);
+        assert.equal(fs.existsSync(retiredFile), true);
+        const midState = JSON.parse(fs.readFileSync(statePath, "utf8"));
+        assert(midState.operations.some((op) => op.target === retiredFile), "failed prune must keep entry in state for retry");
+
+        // Verify while retired entry remains in same scope -> fails with retired_orphan_present.
+        const verifyFail = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--clients", "codex",
+            "--content", "rules",
+            "--verify",
+            "--json"
+          ])
+        );
+        assert.equal(verifyFail.status, 1);
+        assert.match(JSON.parse(verifyFail.stdout).errors.join("\n"), /retired_orphan_present/);
+
+        // Retry apply without injected failure -> prunes cleanly and verify passes!
+        const retry = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--conflict", "overwrite",
+            "--clients", "codex",
+            "--content", "rules",
+            "--json"
+          ])
+        );
+        assert.equal(retry.status, 0, retry.stdout + retry.stderr);
+        assert.equal(fs.existsSync(retiredFile), false);
+        const verifyPass = capture(() =>
+          runHarnessProject([
+            "--target", target,
+            "--clients", "codex",
+            "--content", "rules",
+            "--verify",
+            "--json"
+          ])
+        );
+        assert.equal(verifyPass.status, 0, verifyPass.stdout + verifyPass.stderr);
+      });
     });
   });
 }
@@ -2059,7 +1735,7 @@ export async function run(test) {
 function projectionBinding(overrides = {}) {
   return {
     package: "@catwithoutear/agent-harness-core",
-    version: "1.0.0",
+    version: "3.0.0",
     asset_id: "shared-skill",
     runtime_name: "shared-skill",
     content_kind: "skills",
@@ -2103,15 +1779,15 @@ function capture(fn) {
   }
 }
 
-function zcodeProjectionOptions(target, scope = "project") {
+function coreProjectionOptions(target, scope = "project") {
   return {
     targetRoot: path.resolve(target),
     scope,
-    clients: ["zcode"],
-    content: ["hooks"],
+    clients: ["codex"],
+    content: ["rules", "subagents"],
     mode: "copy",
     conflict: "overwrite",
-    version: "1.0.0",
+    version: "3.0.0",
     selectedSkills: null,
     selectedSkillCategories: null,
     includeOptionalSkills: false

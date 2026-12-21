@@ -33,23 +33,21 @@ authority, loses packet requirements, or stops matching the canonical role.
 
 Classify the role before judging permissions:
 
-- Coordinator: may route work, synthesize decisions, and request gates.
-- Implementer: may edit scoped files when assigned a bounded slice.
-- Reviewer: read-only by default; may produce findings and gate decisions.
-- Synthesizer: read-only; may compare independent positions but must not decide
-  by vote or edit artifacts.
+- Implementer (`code-worker`): may edit scoped files when assigned a bounded slice.
+- Reviewer (`reviewer`): read-only; produces adversarial findings and 4-state verdicts.
 
-If a projection grants write authority to a reviewer or synthesizer, report it
+If a projection grants write authority to a reviewer, report it
 as high severity unless the canonical role explicitly allows it.
 
 ## Example Finding
 
-High severity: canonical role says "read-only reviewer", but the Codex
-projection enables write tools or omits the forbidden-action paragraph. Required
+High severity: canonical role says "read-only reviewer", but the Antigravity or
+Codex projection enables write tools or omits the read-only boundary. Required
 fix: remove write authority or change the canonical role first.
 
-Non-finding: Claude uses YAML frontmatter and Codex uses TOML metadata while the
-same instruction body, authority, and packet contract remain intact.
+Non-finding: Antigravity uses YAML frontmatter, Codex uses TOML metadata, and
+`.agents/roles/` copies canonical Markdown while the same instruction body and
+authority contract remain intact.
 
 ## Output
 

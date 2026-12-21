@@ -37,7 +37,7 @@ history.
 - Keep `Last Evidence` references change-relative and point to the owning task,
   review, decision, or handoff artifact instead of copying logs into the map.
 - Preserve failed command output when it explains the next action.
-- Do not summarize away unresolved findings from review packets.
+- Do not summarize away unresolved findings from prior reviews.
 
 ## Shape
 

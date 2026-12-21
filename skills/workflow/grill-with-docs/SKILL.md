@@ -20,13 +20,14 @@ asking the user. User attention is for decisions that evidence cannot settle.
 - Before the task has a concrete draft, proposal, plan, design, detailed design,
   selected approach, terminology choice, or decision under discussion.
 - As a substitute for formal design readiness or freeze review. Use
-  `multi-lens-design-review`.
+  `harness-review` (with `reviewer`).
 - As a substitute for source discovery, approach generation, or design
   rewriting. Use `architecture-scout` or `design-doc-refiner`.
 - As a substitute for implementation review after code is written.
 - For a pure document polish pass. Use `technical-doc-refinement`.
 - For a user-only interactive plan interview with no repo artifacts. Use
-  `grill-me`.
+  `grill-with-human`.
+- For hunk-by-hunk local code diff interrogation. Use `grill-with-diff`.
 
 ## Session Flow
 

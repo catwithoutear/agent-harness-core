@@ -6,7 +6,6 @@ sys.dont_write_bytecode = True
 import argparse
 import datetime
 import fnmatch
-import hashlib
 import json
 import re
 import sys
@@ -23,31 +22,6 @@ _PACKAGE_SCHEMA = None
 LEGACY_TOP_LEVEL_CHANGE_FILES = {
     "review-log.md": "reviews/",
     "timeline.md": "timeline/",
-}
-REVIEW_RELATIVE_PATH_RE = re.compile(r"^(?![A-Za-z]:[\\/])(?![\\/])(?!.*(?:^|[\\/])\.\.(?:[\\/]|$)).+$")
-REVIEW_EXECUTION_POLICY_FIELDS = {
-    "max_attempts_per_shard", "attempt_timeout_ms", "run_timeout_ms",
-    "discovery_timeout_ms", "max_discovery_relations", "max_shards",
-    "checkpoint_interval_ms",
-}
-REVIEW_PHASE_A_FIELDS = {
-    "format", "format_version", "record_type", "record_id", "created_from",
-    "record_digest", "canonical_digest", "protocol", "run_id", "phase",
-    "assurance", "target_fingerprint", "run_binding_ref", "target_view_ref",
-    "target_view_capability_ref", "provider_binding_ref",
-    "firewall_policy_ref", "policy_binding_refs",
-}
-REVIEW_REQUIRED_PROVIDER_CAPABILITIES = {
-    "fresh_process", "fresh_session", "no_parent_context", "no_history",
-    "no_memory_mounts", "no_direct_target_mount", "broker_only_subject_reads",
-    "complete_subject_read_log", "disjoint_lane_tokens",
-    "write_only_result_channels", "closed_tool_set", "environment_manifest",
-    "signed_receipts", "provider_lane_signed_payload",
-}
-REVIEW_ATTEMPT_FAILURE_KINDS = {
-    "ATTEMPT_CANCELLED", "ATTEMPT_TIMEOUT", "INTERRUPT_CHANNEL_STALLED",
-    "PROVIDER_RUNTIME_GAP", "RESULT_CHANNEL_STALLED", "STALE_REVIEW",
-    "TARGET_UNAVAILABLE",
 }
 
 
@@ -81,6 +55,17 @@ def acceptance_policy_for(schema: dict):
 
 def change_id_pattern(schema: dict) -> str:
     return (schema.get("change_id") or {}).get("pattern") or package_schema()["change_id"]["pattern"]
+
+
+def legacy_ignored_prefixes_for(schema: dict) -> tuple[str, ...]:
+    prefixes = (schema.get("layout") or {}).get("legacy_ignored_prefixes")
+    if prefixes is None:
+        prefixes = (package_schema().get("layout") or {}).get("legacy_ignored_prefixes") or []
+    return tuple(prefix if prefix.endswith("/") else f"{prefix}/" for prefix in prefixes)
+
+
+def is_legacy_ignored_path(rel_path: str, ignored_prefixes: tuple[str, ...]) -> bool:
+    return any(rel_path.startswith(prefix) for prefix in ignored_prefixes)
 
 
 def full_match(pattern: str, value: str) -> bool:
@@ -598,7 +583,7 @@ def validate_front_matter(path: Path, expected_artifact: str | None, allowed_loc
 def expected_change_artifact(rel_path: str):
     for artifact_name, artifact_policy in policy.ARTIFACTS.items():
         naming = artifact_policy.naming
-        if not naming or naming.startswith(".memory/"):
+        if not naming:
             continue
         if naming == rel_path:
             return artifact_name
@@ -615,9 +600,12 @@ def expected_change_artifact(rel_path: str):
     return None
 
 
-def validate_v2_regulated_documents(change_dir: Path, allowed_local_tags, errors: list):
+def validate_v2_regulated_documents(change_dir: Path, schema: dict, allowed_local_tags, errors: list):
+    ignored_prefixes = legacy_ignored_prefixes_for(schema)
     for path in sorted(p for p in change_dir.rglob("*.md") if p.is_file()):
         rel_path = path.relative_to(change_dir).as_posix()
+        if is_legacy_ignored_path(rel_path, ignored_prefixes):
+            continue
         first_part = first_path_part(rel_path)
         if first_part in policy.managed_change_directories():
             continue
@@ -744,7 +732,7 @@ def validate_child_index_row(index_path: Path, directory: str, filename: str, ro
         errors.append(f"{index_path}: {filename}: index {key_column} {row.get(key_column)} does not match filename key {expected}")
 
 
-def validate_v2_workspace(change_dir: Path, errors: list, warns: list):
+def validate_v2_workspace(change_dir: Path, schema: dict, errors: list, warns: list):
     v2 = is_v2_workspace(change_dir)
     if not v2:
         return
@@ -754,380 +742,9 @@ def validate_v2_workspace(change_dir: Path, errors: list, warns: list):
         warns,
         required=True,
     )
-    validate_v2_regulated_documents(change_dir, allowed_local_tags, errors)
+    validate_v2_regulated_documents(change_dir, schema, allowed_local_tags, errors)
     for directory in sorted(policy.managed_change_directories()):
         validate_v2_child_directory(change_dir, directory, allowed_local_tags, errors)
-
-
-def review_json_load(path: Path):
-    def pairs_hook(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError(f"duplicate object key {key}")
-            result[key] = value
-        return result
-
-    with path.open("r", encoding="utf-8") as handle:
-        return json.load(handle, object_pairs_hook=pairs_hook)
-
-
-def review_digest(value: dict) -> str:
-    payload = dict(value)
-    payload["record_digest"] = "sha256:self"
-    payload["canonical_digest"] = "sha256:self"
-    encoded = json.dumps(review_canonical(payload), ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return "sha256:" + hashlib.sha256(encoded).hexdigest()
-
-
-def review_canonical(value):
-    if isinstance(value, list):
-        return [review_canonical(item) for item in value]
-    if isinstance(value, dict):
-        return {
-            key: review_canonical(value[key])
-            for key in sorted(value, key=lambda item: item.encode("utf-8"))
-        }
-    return value
-
-
-def review_portable(value, location="$", seen=None):
-    if seen is None:
-        seen = set()
-    if isinstance(value, str):
-        if "\x00" in value:
-            raise ValueError(f"{location} contains NUL")
-        if value.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", value):
-            raise ValueError(f"{location} must be portable")
-        if (location.endswith(".path") or location.endswith(".root") or location.endswith(".file") or location.endswith("_path")) and not REVIEW_RELATIVE_PATH_RE.fullmatch(value):
-            raise ValueError(f"{location} must be a relative portable path")
-        return
-    if isinstance(value, list):
-        for index, item in enumerate(value):
-            review_portable(item, f"{location}[{index}]", seen)
-        return
-    if not isinstance(value, dict):
-        return
-    marker = id(value)
-    if marker in seen:
-        raise ValueError(f"{location} contains a cycle")
-    seen.add(marker)
-    for key, item in value.items():
-        if key in {"absolute_path", "absolute_root", "client_session", "cwd", "local_root", "provider_session", "session_id", "session_path", "run_root"} or key.startswith("absolute_"):
-            raise ValueError(f"{location}.{key} is not portable")
-        review_portable(item, f"{location}.{key}", seen)
-    seen.remove(marker)
-
-
-def validate_review_run_record(path: Path, run_id: str, errors: list):
-    try:
-        record = review_json_load(path)
-        review_portable(record)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
-        errors.append(f"{path}: invalid review-run JSON: {exc}")
-        return None
-    if not isinstance(record, dict):
-        errors.append(f"{path}: review-run record must be an object")
-        return None
-    if record.get("format") != "review-run" or record.get("format_version") != 1:
-        errors.append(f"{path}: unsupported record format")
-    if record.get("protocol") != "review-run":
-        errors.append(f"{path}: unsupported protocol")
-    if record.get("run_id") != run_id:
-        errors.append(f"{path}: run_id does not match directory")
-    expected_digest = review_digest(record)
-    if record.get("record_digest") != expected_digest or record.get("canonical_digest") != expected_digest:
-        errors.append(f"{path}: record_digest mismatch")
-    return record
-
-
-def review_is_canonical_ref(value):
-    return (
-        isinstance(value, dict)
-        and set(value) == {"id", "digest"}
-        and isinstance(value.get("id"), str)
-        and bool(value["id"])
-        and isinstance(value.get("digest"), str)
-        and re.fullmatch(r"sha256:[0-9a-f]{64}", value["digest"]) is not None
-    )
-
-
-def validate_review_execution_policy(request, path: Path, errors: list):
-    value = request.get("execution_policy")
-    if not isinstance(value, dict) or set(value) != REVIEW_EXECUTION_POLICY_FIELDS:
-        errors.append(f"{path}: execution_policy must contain exactly the required bounded fields")
-        return
-    if any(not isinstance(value[field], int) or isinstance(value[field], bool) or value[field] <= 0 for field in REVIEW_EXECUTION_POLICY_FIELDS):
-        errors.append(f"{path}: execution_policy fields must be positive integers")
-        return
-    if value["attempt_timeout_ms"] > value["run_timeout_ms"] or value["discovery_timeout_ms"] > value["run_timeout_ms"]:
-        errors.append(f"{path}: attempt/discovery timeout must not exceed run timeout")
-    if value["checkpoint_interval_ms"] >= value["attempt_timeout_ms"]:
-        errors.append(f"{path}: checkpoint interval must be shorter than attempt timeout")
-
-
-def review_value_digest(value):
-    encoded = json.dumps(review_canonical(value), ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return "sha256:" + hashlib.sha256(encoded).hexdigest()
-
-
-def review_source_snapshot(snapshot):
-    if not isinstance(snapshot, dict) or set(snapshot) != {"format", "version", "files", "target_paths", "snapshot_digest"} or snapshot.get("format") != "review-source" or snapshot.get("version") != 1:
-        raise ValueError("invalid source snapshot shape")
-    files, targets = snapshot.get("files"), snapshot.get("target_paths")
-    if not isinstance(files, list) or not files or not isinstance(targets, list) or not targets:
-        raise ValueError("empty source snapshot")
-    def relative(value, allow_dot=False):
-        return isinstance(value, str) and bool(value) and "\\" not in value and not value.startswith("/") and not re.match(r"^[A-Za-z]:", value) and (value == "." and allow_dot or all(part not in ("", ".", "..") for part in value.split("/")))
-    paths = set()
-    for item in files:
-        if not isinstance(item, dict) or set(item) != {"path", "sha256", "bytes", "line_count"} or not relative(item["path"]) or item["path"] in paths or not re.fullmatch(r"sha256:[0-9a-f]{64}", str(item["sha256"])) or any(type(item[key]) is not int or not 0 <= item[key] <= 9007199254740991 for key in ("bytes", "line_count")):
-            raise ValueError("invalid source file identity")
-        paths.add(item["path"])
-    for target in targets:
-        if not relative(target, True) or not any(target == "." or path == target or path.startswith(target + "/") for path in paths):
-            raise ValueError("invalid source target")
-    if snapshot["snapshot_digest"] != review_value_digest({key: value for key, value in snapshot.items() if key != "snapshot_digest"}):
-        raise ValueError("source snapshot digest mismatch")
-
-
-def review_native_source_scope(snapshot, target, relations):
-    review_source_snapshot(snapshot)
-    if not isinstance(target, dict) or not isinstance(relations, list):
-        raise ValueError("SOURCE_EVIDENCE_GAP: native target/source scope is invalid")
-    def includes(scope, source):
-        return scope == "." or scope == source or source.startswith(scope + "/")
-    target_sources = [item for item in snapshot["files"] if any(includes(scope, item["path"]) for scope in snapshot["target_paths"])]
-    if "files" in target and (not isinstance(target["files"], list) or any(not isinstance(declared, str) or not declared or (not any(includes(scope, declared) for scope in snapshot["target_paths"]) or not any(includes(declared, item["path"]) for item in target_sources)) for declared in target["files"])):
-        raise ValueError("SOURCE_EVIDENCE_GAP: native source snapshot does not cover declared target files")
-    for relation in relations:
-        if not isinstance(relation, dict) or not isinstance(relation.get("unit_key"), dict) or not any(item["path"] == relation["unit_key"].get("unit_path") for item in target_sources):
-            raise ValueError("SOURCE_EVIDENCE_GAP: native assigned unit is missing from selected target source")
-
-
-def review_native_packet(request, preflight, discovery, plan, ledger):
-    shard = next((item for item in plan["shards"] if item["shard_id"] == ledger["shard_id"]), None)
-    if shard is None:
-        raise ValueError("unknown native shard")
-    relations = [item for item in discovery["relations"] if item["relation_id"] in shard["relation_ids"]]
-    review_native_source_scope(preflight["verifier_discovery_envelope"]["source_snapshot"], request["target"], relations)
-    packet = {"format": "review-run", "format_version": 1, "created_from": [],
-        "record_type": "review-assignment", "protocol": "review-run", "execution_profile": "native",
-        "run_id": request["run_id"], "shard_id": ledger["shard_id"], "attempt_id": ledger["attempt_id"],
-        "target": request["target"], "source_snapshot": preflight["verifier_discovery_envelope"]["source_snapshot"],
-        "contract_digest": request["dispatch_contract"]["contract_digest"], "discovery_digest": discovery["record_digest"],
-        "scope": request["dispatch_contract"]["scope"], "rules": request["dispatch_contract"]["rules"],
-        "dimensions": request["dispatch_contract"]["dimensions"],
-        "relations": relations,
-        "record_id": f"native-assignment:{request['run_id']}:{ledger['shard_id']}:{ledger['attempt_id']}"}
-    packet["record_digest"] = packet["canonical_digest"] = review_digest(packet)
-    return packet
-
-
-def review_native_execution(run_dir, record, packet):
-    execution = record.get("native_execution")
-    if not isinstance(execution, dict) or set(execution) != {"execution_id", "execution_status", "input_digest", "output_ref", "source_receipts_ref"} or not isinstance(execution["execution_id"], str) or not execution["execution_id"].strip() or execution["execution_status"] != "completed" or execution["input_digest"] != packet["record_digest"]:
-        raise ValueError("native execution must bind a completed child and machine packet")
-    change = run_dir.parent.parent.resolve()
-    reviews = (change / "reviews").resolve(strict=True)
-    if reviews != change / "reviews":
-        raise ValueError("reviews directory escapes change root")
-    def material(ref):
-        if not isinstance(ref, dict) or set(ref) != {"path", "digest"} or not isinstance(ref["path"], str) or not ref["path"].startswith("reviews/materials/") or not ref["path"].endswith(".json") or "\\" in ref["path"] or any(part in ("", ".", "..") for part in ref["path"].split("/")) or not re.fullmatch(r"sha256:[0-9a-f]{64}", str(ref["digest"])):
-            raise ValueError("invalid native material reference")
-        location = (change / ref["path"]).resolve(strict=True)
-        if not location.is_relative_to(reviews):
-            raise ValueError("native material escapes reviews directory")
-        if "sha256:" + hashlib.sha256(location.read_bytes()).hexdigest() != ref["digest"]:
-            raise ValueError("native material digest mismatch")
-        return review_json_load(location)
-    returned = material(execution["output_ref"])
-    if record.get("record_type") == "discovery":
-        if not isinstance(returned, dict) or set(returned) != {"observed_units", "observations", "source_refs"} or any(not isinstance(returned[key], list) or not returned[key] for key in returned) or returned != record.get("native_inventory"):
-            raise ValueError("discovery must preserve the complete neutral child inventory")
-        source_paths = {item["path"] for item in packet["source_snapshot"]["files"]}
-        def unit_valid(unit):
-            return isinstance(unit, dict) and set(unit) == {"unit_path", "anchor_kind", "anchor_value"} and all(isinstance(value, str) and value for value in unit.values()) and unit["unit_path"] in source_paths
-        if any(not unit_valid(unit) for unit in returned["observed_units"]) or any(not isinstance(ref, str) or ref not in source_paths for ref in returned["source_refs"]) or any(not isinstance(observation, dict) or set(observation) != {"unit_key", "dimension_id", "disposition", "evidence_refs"} or not unit_valid(observation["unit_key"]) or observation["unit_key"] not in returned["observed_units"] or not isinstance(observation["dimension_id"], str) or not observation["dimension_id"] or not isinstance(observation["disposition"], str) or not observation["disposition"] or not isinstance(observation["evidence_refs"], list) or not observation["evidence_refs"] for observation in returned["observations"]):
-            raise ValueError("native inventory contains invalid or non-neutral observations")
-        mapping = record.get("native_observation_mapping")
-        if not isinstance(mapping, list):
-            raise ValueError("native observation relation mapping required")
-        seen, linked = set(), set()
-        ids = {item["relation_id"] for item in record["relations"]}
-        for item in mapping:
-            if not isinstance(item, dict) or not {"observation_index", "relation_ids"}.issubset(item) or not set(item).issubset({"observation_index", "relation_ids", "reason"}) or type(item["observation_index"]) is not int or not 0 <= item["observation_index"] < len(returned["observations"]) or item["observation_index"] in seen or not isinstance(item["relation_ids"], list) or (not item["relation_ids"] and (not isinstance(item.get("reason"), str) or not item["reason"].strip())) or ("reason" in item and (not isinstance(item["reason"], str) or not item["reason"].strip())) or len(set(item["relation_ids"])) != len(item["relation_ids"]) or not set(item["relation_ids"]).issubset(ids):
-                raise ValueError("invalid native observation relation mapping")
-            seen.add(item["observation_index"])
-            linked.update(item["relation_ids"])
-        if len(seen) != len(returned["observations"]) or linked != ids:
-            raise ValueError("native discovery dropped observations or left unbound relations")
-    else:
-        ignored = {"native_execution", "format", "format_version", "record_id", "created_from", "record_digest", "canonical_digest"}
-        original = {key: value for key, value in returned.items() if key not in ignored - {"native_execution"}} if isinstance(returned, dict) else None
-        body = {key: value for key, value in record.items() if key not in ignored}
-        if isinstance(original, dict) and record.get("record_type") == "review-ledger":
-            original.setdefault("attempt_status", "succeeded")
-            body.setdefault("attempt_status", "succeeded")
-        if body != original:
-            raise ValueError("record differs from original child output")
-    receipts = material(execution["source_receipts_ref"])
-    if not isinstance(receipts, list) or not receipts:
-        raise ValueError("native source receipts required")
-    snapshot = packet["source_snapshot"]
-    for receipt in receipts:
-        source = next((item for item in snapshot["files"] if isinstance(receipt, dict) and item["path"] == receipt.get("path")), None)
-        if source is None or set(receipt) != {"format", "snapshot_digest", "path", "sha256", "start_line", "end_line", "lines"} or receipt.get("format") != "review-source-read" or receipt.get("snapshot_digest") != snapshot["snapshot_digest"] or receipt.get("sha256") != source["sha256"] or type(receipt.get("start_line")) is not int or type(receipt.get("end_line")) is not int or not 1 <= receipt["start_line"] <= receipt["end_line"] <= source["line_count"] or not isinstance(receipt.get("lines"), list) or len(receipt["lines"]) != receipt["end_line"] - receipt["start_line"] + 1 or any(not isinstance(line, dict) or set(line) != {"number", "text"} or line.get("number") != receipt["start_line"] + index or not isinstance(line.get("text"), str) for index, line in enumerate(receipt["lines"])):
-            raise ValueError("native source receipt identity/range mismatch")
-
-    if record.get("record_type") == "discovery" and any(not any(receipt["path"] == ref for receipt in receipts) for ref in record["native_inventory"]["source_refs"]):
-        raise ValueError("inventory source_refs lack read receipts")
-
-
-def validate_review_deep_preflight(request, routing, preflight, path: Path, errors: list):
-    if routing.get("selected_mode") != "deep":
-        return
-    if not isinstance(preflight, dict):
-        errors.append(f"{path}: missing deep dispatch preflight")
-        return
-    if preflight.get("record_type") != "dispatch-preflight" or preflight.get("passed") is not True:
-        errors.append(f"{path}: invalid dispatch preflight record")
-        return
-    if preflight.get("run_id") != request.get("run_id"):
-        errors.append(f"{path}: dispatch preflight run_id mismatch")
-    profile = routing.get("execution_profile", "isolated")
-    if profile not in ("native", "isolated") or preflight.get("execution_profile", "isolated") != profile or request.get("execution_profile", profile) != profile:
-        errors.append(f"{path}: execution profile mismatch")
-        return
-    if profile == "native":
-        try:
-            if "provider_binding" in preflight or "provider_policy" in request or "deep_preflight" in request or set(request.get("native_preflight", {})) != {"source_snapshot"}:
-                raise ValueError("native preflight contamination")
-            envelope = preflight["verifier_discovery_envelope"]
-            allowed = {"format", "format_version", "record_type", "record_id", "created_from", "record_digest", "canonical_digest", "protocol", "execution_profile", "run_id", "phase", "assurance", "target_fingerprint", "source_snapshot"}
-            if set(envelope) != allowed or envelope.get("record_type") != "verifier-discovery-envelope" or envelope.get("protocol") != "review-run" or envelope.get("execution_profile") != "native" or envelope.get("phase") != "inventory" or envelope.get("assurance") != "deep" or envelope.get("run_id") != request.get("run_id") or envelope.get("target_fingerprint") != request.get("target", {}).get("fingerprint") or envelope.get("record_digest") != review_digest(envelope):
-                raise ValueError("native discovery envelope identity/shape mismatch")
-            review_native_source_scope(envelope["source_snapshot"], request["target"], request.get("dispatch_contract", {}).get("relations", []))
-            review_source_snapshot(request["native_preflight"]["source_snapshot"])
-            if envelope["source_snapshot"] != request["native_preflight"]["source_snapshot"] or preflight.get("request_ref") != {"id": request["record_id"], "digest": request["record_digest"]} or preflight.get("routing_ref") != {"id": routing["record_id"], "digest": routing["record_digest"]}:
-                raise ValueError("native preflight stale binding")
-        except (ValueError, KeyError, TypeError) as error:
-            errors.append(f"{path}: {error}")
-        return
-    provider = preflight.get("provider_binding")
-    if not isinstance(provider, dict) or provider.get("runtime_verified") is not True or not review_is_canonical_ref(provider.get("conformance_receipt_ref")):
-        errors.append(f"{path}: provider runtime conformance is not attestable")
-    elif any(provider.get("capabilities", {}).get(name) is not True for name in REVIEW_REQUIRED_PROVIDER_CAPABILITIES):
-        errors.append(f"{path}: provider capability matrix is incomplete")
-    envelope = preflight.get("verifier_discovery_envelope")
-    if not isinstance(envelope, dict) or set(envelope) != REVIEW_PHASE_A_FIELDS:
-        errors.append(f"{path}: verifier discovery envelope is not closed-schema")
-        return
-    if envelope.get("protocol") != "review-run" or envelope.get("phase") != "inventory" or envelope.get("assurance") != "deep":
-        errors.append(f"{path}: verifier discovery envelope protocol/phase/assurance mismatch")
-    if envelope.get("run_id") != request.get("run_id") or envelope.get("target_fingerprint") != request.get("target", {}).get("fingerprint"):
-        errors.append(f"{path}: verifier discovery envelope identity mismatch")
-    for field in ("run_binding_ref", "target_view_ref", "target_view_capability_ref", "provider_binding_ref", "firewall_policy_ref"):
-        if not review_is_canonical_ref(envelope.get(field)):
-            errors.append(f"{path}: verifier discovery envelope {field} is not a CanonicalRef")
-    refs = envelope.get("policy_binding_refs")
-    if not isinstance(refs, list) or not refs or any(not review_is_canonical_ref(ref) for ref in refs):
-        errors.append(f"{path}: verifier discovery envelope policy_binding_refs are invalid")
-
-
-def validate_review_run_evidence(change_dir: Path, errors: list):
-    root = change_dir / "review-runs"
-    if not root.exists():
-        return
-    run_pattern = re.compile(policy.JSON_EVIDENCE_DIRECTORIES["review-runs"]["run_id_regex"])
-    for run_dir in sorted(root.iterdir()):
-        if not run_dir.is_dir() or not run_pattern.fullmatch(run_dir.name):
-            errors.append(f"{root}: invalid review run directory {run_dir.name}")
-            continue
-        allowed = {"request.json", "routing-decision.json", "dispatch-preflight.json", "discovery.json", "shard-plan.json", "aggregate-report.json", "gate-result.json", "attempts", "control"}
-        for entry in run_dir.iterdir():
-            if entry.name not in allowed:
-                errors.append(f"{run_dir}: unexpected review-run entry {entry.name}")
-        records = {}
-        for name in sorted(allowed - {"attempts", "control"}):
-            path = run_dir / name
-            if path.exists():
-                records[name[:-5]] = validate_review_run_record(path, run_dir.name, errors)
-        request = records.get("request")
-        if request is not None:
-            if request.get("record_type") != "request" or request.get("protocol") != "review-run":
-                errors.append(f"{run_dir / 'request.json'}: invalid request record")
-            validate_review_execution_policy(request, run_dir / "request.json", errors)
-            routing = records.get("routing-decision")
-            if isinstance(routing, dict):
-                validate_review_deep_preflight(
-                    request,
-                    routing,
-                    records.get("dispatch-preflight"),
-                    run_dir / "dispatch-preflight.json",
-                    errors,
-                )
-        discovery = records.get("discovery")
-        if discovery is not None and discovery.get("record_type") != "discovery":
-            errors.append(f"{run_dir / 'discovery.json'}: invalid discovery record")
-        native = records.get("routing-decision", {}).get("selected_mode") == "deep" and records.get("routing-decision", {}).get("execution_profile") == "native"
-        if native and discovery is not None:
-            try:
-                review_native_execution(run_dir, discovery, records["dispatch-preflight"]["verifier_discovery_envelope"])
-            except (ValueError, KeyError, TypeError, OSError) as error:
-                errors.append(f"{run_dir / 'discovery.json'}: {error}")
-        plan = records.get("shard-plan")
-        if plan is not None and plan.get("record_type") != "shard-plan":
-            errors.append(f"{run_dir / 'shard-plan.json'}: invalid shard-plan record")
-        attempts = run_dir / "attempts"
-        if attempts.exists():
-            for attempt in sorted(attempts.iterdir()):
-                if not attempt.is_file() or attempt.suffix != ".json":
-                    errors.append(f"{attempts}: invalid attempt entry {attempt.name}")
-                    continue
-                ledger = validate_review_run_record(attempt, run_dir.name, errors)
-                if ledger is not None and ledger.get("record_type") != "review-ledger":
-                    errors.append(f"{attempt}: invalid ledger record")
-                elif ledger is not None:
-                    status = ledger.get("attempt_status", "succeeded")
-                    if native and status == "succeeded":
-                        try:
-                            packet = review_native_packet(request, records["dispatch-preflight"], discovery, plan, ledger)
-                            if ledger["input_digest"] != packet["record_digest"] or ledger.get("native_execution", {}).get("execution_id") == discovery.get("native_execution", {}).get("execution_id"):
-                                raise ValueError("native reviewer input/identity mismatch")
-                            review_native_execution(run_dir, ledger, packet)
-                        except (ValueError, KeyError, TypeError, OSError) as error:
-                            errors.append(f"{attempt}: {error}")
-                    entries = ledger.get("entries")
-                    if not isinstance(ledger.get("input_digest"), str) or not ledger["input_digest"]:
-                        errors.append(f"{attempt}: ledger input_digest is required")
-                    if status == "succeeded" and (not isinstance(entries, list) or not entries):
-                        errors.append(f"{attempt}: successful ledger entries must not be empty")
-                    if status != "succeeded":
-                        failure = ledger.get("failure")
-                        if not isinstance(entries, list) or entries:
-                            errors.append(f"{attempt}: non-success ledger entries must be empty")
-                        if not isinstance(failure, dict) or failure.get("kind") not in REVIEW_ATTEMPT_FAILURE_KINDS:
-                            errors.append(f"{attempt}: non-success ledger requires a typed failure")
-                        checkpoint = failure.get("diagnostic_checkpoint") if isinstance(failure, dict) else None
-                        if checkpoint is not None and (checkpoint.get("coverage_eligible") is not False or checkpoint.get("independent_evidence") is not False):
-                            errors.append(f"{attempt}: diagnostic checkpoint must not count as coverage evidence")
-        control = run_dir / "control"
-        if control.exists():
-            current = control / "current.json"
-            if current.exists():
-                current_record = validate_review_run_record(current, run_dir.name, errors)
-                if current_record is not None and current_record.get("record_type") != "control-revision":
-                    errors.append(f"{current}: invalid control record")
-            revisions = control / "revisions"
-            if revisions.exists():
-                for revision in revisions.iterdir():
-                    if not revision.is_file() or not re.fullmatch(r"\d{6}\.json", revision.name):
-                        errors.append(f"{revisions}: invalid revision entry {revision.name}")
-                    else:
-                        revision_record = validate_review_run_record(revision, run_dir.name, errors)
-                        if revision_record is not None and revision_record.get("record_type") != "control-revision":
-                            errors.append(f"{revision}: invalid control revision record")
 
 
 def validate_change_id(change_dir: Path, schema: dict, errors: list):
@@ -1302,13 +919,7 @@ def layout_file_status(change_dir: Path, schema: dict, mode: str, rel_path: str)
         return "expected", "allowed file for mode"
 
     directory = first_path_part(rel_path)
-    if directory in policy.JSON_EVIDENCE_DIRECTORIES:
-        if fnmatch.fnmatch(rel_path, "review-runs/**/*.json"):
-            return "expected", "allowed review-run JSON evidence record"
-        return "expected", "allowed review-run JSON evidence directory entry"
     if directory in policy.managed_change_directories():
-        if directory == "reviews" and fnmatch.fnmatch(rel_path, "reviews/materials/*.json"):
-            return "expected", "allowed Review Packet JSON material"
         if rel_path == f"{directory}/README.md" or fnmatch.fnmatch(rel_path, f"{directory}/*.md"):
             return "expected", "allowed v2 managed directory file"
         return "unexpected", "file is under a v2 managed directory but does not match allowed patterns"
@@ -1327,9 +938,12 @@ def layout_file_status(change_dir: Path, schema: dict, mode: str, rel_path: str)
 def inventory_change(change_dir: Path, schema: dict, mode: str, include_suggestions: bool = False):
     expected_files = []
     unexpected_files = []
+    ignored_prefixes = legacy_ignored_prefixes_for(schema)
 
     for path in sorted(p for p in change_dir.rglob("*") if p.is_file()):
         rel_path = path.relative_to(change_dir).as_posix()
+        if is_legacy_ignored_path(rel_path, ignored_prefixes):
+            continue
         status, reason = layout_file_status(change_dir, schema, mode, rel_path)
         entry = {
             "path": rel_path,
@@ -1362,7 +976,12 @@ def validate_layout_limits(change_dir: Path, schema: dict, mode: str, errors: li
     if not layout:
         return
 
-    files = sorted(path for path in change_dir.rglob("*") if path.is_file())
+    ignored_prefixes = legacy_ignored_prefixes_for(schema)
+    files = sorted(
+        path
+        for path in change_dir.rglob("*")
+        if path.is_file() and not is_legacy_ignored_path(path.relative_to(change_dir).as_posix(), ignored_prefixes)
+    )
     file_count = len(files)
     max_files = layout.get("max_files_by_mode", {}).get(mode)
     if max_files is not None and file_count > max_files:
@@ -1387,7 +1006,11 @@ def validate_layout_limits(change_dir: Path, schema: dict, mode: str, errors: li
         directory = change_dir / rel_dir
         if not directory.exists():
             continue
-        dir_file_count = sum(1 for path in directory.rglob("*") if path.is_file())
+        dir_file_count = sum(
+            1
+            for path in directory.rglob("*")
+            if path.is_file() and not is_legacy_ignored_path(path.relative_to(change_dir).as_posix(), ignored_prefixes)
+        )
         if dir_file_count > max_dir_files:
             append_layout_issue(
                 errors,
@@ -1866,8 +1489,7 @@ def validate_change(
         if not v2:
             validate_review_log(change_dir, schema, errors)
 
-    validate_v2_workspace(change_dir, errors, warns)
-    validate_review_run_evidence(change_dir, errors)
+    validate_v2_workspace(change_dir, schema, errors, warns)
     validate_legacy_top_level_artifacts(change_dir, errors, warns, strict_layout)
     validate_relations(change_dir, repo_root, schema, errors, warns)
     ledger = validate_derived_work(change_dir, schema, errors, warns)
@@ -1915,16 +1537,6 @@ def guidance_for(action: str, strict_layout: bool):
             return "strict layout is enabled; resolve warnings that remain after fixing errors"
         return "warnings require review before freeze; inspect unexpected files before choosing consolidation, allowlist, move, or removal; rerun with --strict-layout to enforce failure"
     return "no validator action required"
-
-
-def memory_guidance_for(action: str, strict_memory: bool):
-    if action == "fix_errors":
-        return "fix memory errors before promoting, freezing, or handing off durable knowledge"
-    if action == "review_warnings":
-        if strict_memory:
-            return "strict memory is enabled; resolve warnings that remain after fixing errors"
-        return "warnings require review before memory promotion; verify source facts and metadata; rerun with --strict-memory to enforce failure"
-    return "no memory validator action required"
 
 
 def build_status_report(
@@ -2029,205 +1641,6 @@ def print_inventory_text(report):
                 )
 
 
-def validate_memory_tags(index_path: Path, errors: list, warns: list, strict_memory: bool):
-    registry = parse_tag_registry(index_path, "Memory Tag Registry")
-    if not registry:
-        message = f"{index_path}: missing Memory Tag Registry"
-        if strict_memory:
-            errors.append(message)
-        else:
-            warns.append(message)
-        return set()
-
-    tags = set()
-    for row in registry:
-        tag = row.get("tag", "")
-        description = row.get("description", "")
-        if not re.match(r"^[a-z0-9]+(?:-[a-z0-9]+)*$", tag):
-            errors.append(f"{index_path}: invalid memory tag {tag}")
-        if policy.global_tag_allowed(tag):
-            errors.append(f"{index_path}: memory tag duplicates global tag {tag}")
-        if not description:
-            errors.append(f"{index_path}: memory tag {tag} missing description")
-        tags.add(tag)
-    return tags
-
-
-MEMORY_INDEX_SECTIONS = {
-    "Shared Language": "language.md",
-    "Subsystems": "subsystems/",
-    "Maps": "maps/",
-    "Patterns": "patterns/",
-    "Decisions": "decisions/",
-}
-
-
-def memory_index_rows(index_path: Path):
-    if not index_path.exists():
-        return []
-    text = read_text(index_path)
-    rows = []
-    for section in MEMORY_INDEX_SECTIONS:
-        for row in markdown_table_after_heading(text, section):
-            if row.get("File"):
-                row["Section"] = section
-                rows.append(row)
-    return rows
-
-
-def validate_memory_index_coverage(memory_root: Path, index_path: Path, memory_tags, errors: list):
-    if not memory_tags:
-        return
-
-    rows = memory_index_rows(index_path)
-    indexed = {row.get("File", "").strip("`"): row for row in rows if row.get("File")}
-    regulated_files = {
-        path.relative_to(memory_root).as_posix()
-        for path in memory_root.rglob("*.md")
-        if path.is_file()
-        and path.relative_to(memory_root).as_posix() != "INDEX.md"
-        and memory_artifact_for_path(path.relative_to(memory_root).as_posix()) is not None
-    }
-
-    for rel_path in sorted(regulated_files - set(indexed)):
-        errors.append(f"{index_path}: missing memory index entry for {rel_path}")
-
-    for rel_path in sorted(set(indexed) - regulated_files):
-        errors.append(f"{index_path}: memory index references missing file {rel_path}")
-
-    for rel_path in sorted(regulated_files & set(indexed)):
-        row = indexed[rel_path]
-        entry_path = memory_root / rel_path
-        metadata = parse_front_matter(entry_path) or {}
-        expected_artifact = memory_artifact_for_path(rel_path)
-        if row.get("Artifact") and row.get("Artifact") != (metadata.get("artifact") or expected_artifact):
-            errors.append(f"{index_path}: {rel_path}: index Artifact does not match entry")
-        if row.get("Status") and metadata.get("status") and row.get("Status") != metadata.get("status"):
-            errors.append(f"{index_path}: {rel_path}: index Status does not match entry")
-        if row.get("Last Verified") and metadata.get("last_verified") and row.get("Last Verified") != metadata.get("last_verified"):
-            errors.append(f"{index_path}: {rel_path}: index Last Verified does not match entry")
-        if row.get("Source Revision") and metadata.get("source_revision") and row.get("Source Revision") != metadata.get("source_revision"):
-            errors.append(f"{index_path}: {rel_path}: index Source Revision does not match entry")
-
-
-def memory_artifact_for_path(rel_path: str):
-    if rel_path == "language.md":
-        return "memory-language"
-    if rel_path.startswith("subsystems/"):
-        return "memory-subsystem"
-    if rel_path.startswith("maps/"):
-        return "memory-map"
-    if rel_path.startswith("patterns/"):
-        return "memory-pattern"
-    if rel_path.startswith("decisions/"):
-        return "memory-decision"
-    return None
-
-
-def validate_memory_entry(path: Path, rel_path: str, memory_tags, errors: list, warns: list, strict_memory: bool):
-    expected_artifact = memory_artifact_for_path(rel_path)
-    if expected_artifact is None or rel_path == "INDEX.md":
-        return
-
-    metadata = parse_front_matter(path)
-    if metadata is None:
-        message = f"{path}: missing memory metadata front matter"
-        if strict_memory:
-            errors.append(message)
-        else:
-            warns.append(message)
-        return
-
-    artifact_name = metadata.get("artifact")
-    if artifact_name != expected_artifact:
-        errors.append(f"{path}: expected artifact {expected_artifact}, got {artifact_name}")
-        return
-
-    for field in policy.required_fields(artifact_name):
-        if field not in metadata:
-            errors.append(f"{path}: front matter missing required field {field}")
-
-    status = metadata.get("status")
-    if status and not policy.status_allowed(artifact_name, status):
-        errors.append(f"{path}: status {status} is not allowed for artifact {artifact_name}")
-
-    tags = metadata.get("tags")
-    if not isinstance(tags, list) or not tags:
-        errors.append(f"{path}: front matter tags must be a non-empty list")
-    else:
-        for tag in tags:
-            if not policy.global_tag_allowed(tag) and tag not in memory_tags:
-                errors.append(f"{path}: unknown memory tag {tag}")
-
-    last_verified = metadata.get("last_verified")
-    if last_verified and not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", last_verified):
-        errors.append(f"{path}: last_verified must use YYYY-MM-DD")
-
-    source_revision = metadata.get("source_revision")
-    if source_revision == "":
-        errors.append(f"{path}: source_revision must be non-empty")
-
-
-def build_memory_report(repo_root: Path, strict_memory: bool = False):
-    memory_root = repo_root / ".memory"
-    errors = []
-    warns = []
-    entries = []
-
-    index_path = memory_root / "INDEX.md"
-    if not index_path.exists():
-        errors.append(f"{index_path}: missing required file")
-        return {
-            "repo_root": str(repo_root),
-            "memory_root": str(memory_root),
-            "summary": {"errors": len(errors), "warnings": len(warns)},
-            "errors": errors,
-            "warnings": warns,
-            "entries": entries,
-            "next_action": next_action(errors, warns),
-        }
-
-    memory_tags = validate_memory_tags(index_path, errors, warns, strict_memory)
-    validate_memory_index_coverage(memory_root, index_path, memory_tags, errors)
-
-    for path in sorted(p for p in memory_root.rglob("*.md") if p.is_file()):
-        rel_path = path.relative_to(memory_root).as_posix()
-        metadata = parse_front_matter(path) or {}
-        entries.append(
-            {
-                "path": rel_path,
-                "artifact": metadata.get("artifact"),
-                "status": metadata.get("status"),
-            }
-        )
-        validate_memory_entry(path, rel_path, memory_tags, errors, warns, strict_memory)
-
-    return {
-        "repo_root": str(repo_root),
-        "memory_root": str(memory_root),
-        "summary": {"errors": len(errors), "warnings": len(warns)},
-        "errors": errors,
-        "warnings": warns,
-        "entries": entries,
-        "next_action": next_action(errors, warns),
-    }
-
-
-def print_memory_text(report, strict_memory: bool = False):
-    print(
-        "MEMORY: "
-        f"errors={report['summary']['errors']} "
-        f"warnings={report['summary']['warnings']} "
-        f"next_action={report['next_action']}"
-    )
-    if report["next_action"] != "ready":
-        print(f"GUIDE: memory: {memory_guidance_for(report['next_action'], strict_memory)}")
-    for msg in report["errors"]:
-        print(f"ERROR: {msg}")
-    for msg in report["warnings"]:
-        print(f"WARN: {msg}")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root")
@@ -2235,13 +1648,11 @@ def main():
     parser.add_argument("--code-root")
     parser.add_argument("--change")
     parser.add_argument("--all-active", action="store_true")
-    parser.add_argument("--memory", action="store_true")
     parser.add_argument("--schema")
     parser.add_argument("--status", action="store_true")
     parser.add_argument("--inventory", action="store_true")
     parser.add_argument("--suggest-cleanup", action="store_true")
     parser.add_argument("--strict-layout", action="store_true")
-    parser.add_argument("--strict-memory", action="store_true")
     parser.add_argument("--worktrees", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
@@ -2270,17 +1681,6 @@ def main():
     schema = load_json(schema_path)
     changes_dir = repo_root / schema["paths"]["changes_dir"]
     ignored_names = set(schema["paths"].get("ignored_change_dirs", ["archive"]))
-
-    if args.memory:
-        if args.change or args.all_active:
-            print("ERROR: --memory cannot be combined with --change or --all-active", file=sys.stderr)
-            return 2
-        report = build_memory_report(repo_root, strict_memory=args.strict_memory)
-        if args.json:
-            print(json.dumps(report, ensure_ascii=False, indent=2))
-        else:
-            print_memory_text(report, strict_memory=args.strict_memory)
-        return 1 if report["summary"]["errors"] else 0
 
     if args.change and args.all_active:
         print("ERROR: use either --change or --all-active", file=sys.stderr)

@@ -2780,7 +2780,100 @@ export async function run(test) {
     });
   });
 
+  await test("JS and Python validators ignore legacy review-runs and reviews/materials recursively and exclude them from layout limits", () => {
+    withTempRepo((repo) => {
+      writeStructuredProposal(repo, "legacy-ignored");
+      const change = path.join(repo, ".changes", "legacy-ignored");
+      const legacyFiles = [
+        "review-runs/flat.json",
+        "review-runs/run-1/attempts/a1.json",
+        "review-runs/run-1/unregulated.md",
+        "reviews/materials/flat.json",
+        "reviews/materials/run-1/nested.json",
+        "reviews/materials/run-1/unregulated.md"
+      ];
+      for (const rel of legacyFiles) {
+        const filePath = path.join(change, rel);
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.writeFileSync(filePath, rel.endsWith(".json") ? '{"legacy":true}\n' : "# Unregulated legacy note\n");
+      }
+      // Also verify legacy files do not trip per-directory reviews limit or old repo-local schema missing legacy_ignored_prefixes.
+      writeRepoSchema(repo, (schema) => {
+        delete schema.layout.legacy_ignored_prefixes;
+        schema.layout.max_files_by_directory.reviews = 1;
+      });
+      fs.mkdirSync(path.join(change, "reviews"), { recursive: true });
+      fs.writeFileSync(
+        path.join(change, "reviews", "README.md"),
+        frontMatter("reviews-index", "review") + "# Reviews\n\n## Child Index\n\n| path | artifact | status | order | description |\n|---|---|---|---|---|\n"
+      );
 
+      const jsResult = capture(() =>
+        runChangeValidate(["--state-root", repo, "--change", "legacy-ignored", "--strict-layout", "--inventory", "--json"])
+      );
+      assert.equal(jsResult.status, 0, jsResult.stdout + jsResult.stderr);
+      const jsReport = JSON.parse(jsResult.stdout);
+      assert.deepEqual(jsReport.changes[0].errors, []);
+      assert.deepEqual(jsReport.changes[0].unexpected_files, []);
+      for (const rel of legacyFiles) {
+        assert(!jsReport.changes[0].expected_files.some((item) => item.path === rel), `JS expected_files leaked ${rel}`);
+      }
+
+      const pyResult = runPythonChangeValidate([
+        "--state-root",
+        repo,
+        "--change",
+        "legacy-ignored",
+        "--strict-layout",
+        "--inventory",
+        "--json"
+      ]);
+      assert.equal(pyResult.status, 0, pyResult.stdout + pyResult.stderr);
+      const pyReport = JSON.parse(pyResult.stdout);
+      assert.deepEqual(pyReport.changes[0].errors, []);
+      assert.deepEqual(pyReport.changes[0].unexpected_files, []);
+      for (const rel of legacyFiles) {
+        assert(!pyReport.changes[0].expected_files.some((item) => item.path === rel), `Python expected_files leaked ${rel}`);
+      }
+    });
+  });
+
+  await test("JS and Python change tools fail closed with exit code 2 on retired memory and review-run flags/commands", () => {
+    withTempRepo((repo) => {
+      writeStructuredProposal(repo, "retired-cli");
+      for (const flag of ["--memory", "--strict-memory"]) {
+        const jsVal = capture(() => runChangeValidate(["--state-root", repo, "--change", "retired-cli", flag]));
+        assert.equal(jsVal.status, 2, `JS validate should reject ${flag}: ${jsVal.stdout}${jsVal.stderr}`);
+        const pyVal = runPythonChangeValidate(["--state-root", repo, "--change", "retired-cli", flag]);
+        assert.equal(pyVal.status, 2, `Python validate should reject ${flag}: ${pyVal.stdout}${pyVal.stderr}`);
+      }
+      for (const argv of [
+        ["--state-root", repo, "init-review-run", "retired-cli", "--run-id", "r1", "--json"],
+        ["--state-root", repo, "memory-index", "--json"],
+        ["--state-root", repo, "memory-retrofit", "--dry-run"]
+      ]) {
+        const jsDoc = capture(() => runChangeDoc(argv));
+        assert.equal(jsDoc.status, 2, `JS doc should reject ${argv[2]}: ${jsDoc.stdout}${jsDoc.stderr}`);
+        const pyDoc = runPythonChangeDoc(argv);
+        assert.equal(pyDoc.status, 2, `Python doc should reject ${argv[2]}: ${pyDoc.stdout}${pyDoc.stderr}`);
+      }
+
+      const jsPolicy = JSON.parse(capture(() => runChangeDoc(["policy", "--json"])).stdout);
+      const pyPolicy = JSON.parse(runPythonChangeDoc(["policy", "--json"]).stdout);
+      for (const [label, pol] of [
+        ["JS", jsPolicy],
+        ["Python", pyPolicy]
+      ]) {
+        assert.equal(pol.json_evidence_directories, undefined, `${label} policy still exposes json_evidence_directories`);
+        assert.equal(pol.tag_registries.memory, undefined, `${label} policy still exposes memory tag registry`);
+        assert.equal(pol.artifacts["memory-index"], undefined, `${label} policy still exposes memory-index`);
+        assert.equal(pol.artifacts["decision-record"].template, "templates/changes/decisions/decision-record.md");
+        assert.equal(pol.artifacts["timeline-event"].template, null, `${label} timeline-event template must be null`);
+        assert.equal(pol.artifacts["review-round"].template, null, `${label} review-round template must be null`);
+        assert.equal(pol.artifacts["task-slice"].template, null, `${label} task-slice template must be null`);
+      }
+    });
+  });
 }
 
 function capture(fn) {

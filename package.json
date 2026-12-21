@@ -1,6 +1,6 @@
 {
   "name": "@catwithoutear/agent-harness-core",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Generic multi-client agent harness core.",
   "license": "MIT",
   "type": "module",
@@ -9,7 +9,6 @@
     "harness-project": "./bin/harness-project.js",
     "harness-change-doc": "./bin/harness-change-doc.js",
     "harness-change-validate": "./bin/harness-change-validate.js",
-    "harness-native-roles": "./bin/harness-native-roles.js",
     "harness-branch-protection": "./bin/harness-branch-protection.js"
   },
   "scripts": {
@@ -19,15 +18,13 @@
     "node": ">=20"
   },
   "files": [
+    "agents/",
     "bin/",
     "harness.manifest.json",
-    "commands/",
-    "hooks/",
     "lib/",
     "rules/",
     "schemas/",
     "skills/",
-    "templates/",
-    "locale/"
+    "templates/"
   ]
 }

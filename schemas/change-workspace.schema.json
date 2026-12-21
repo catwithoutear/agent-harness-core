@@ -185,8 +185,7 @@
         "decisions",
         "timeline",
         "reviews",
-        "tasks",
-        "review-runs"
+        "tasks"
       ]
     },
     "allowed_patterns": [
@@ -197,10 +196,11 @@
       "decisions/*.md",
       "timeline/*.md",
       "reviews/*.md",
-      "reviews/materials/*.json",
-      "reviews/materials/**/*.json",
-      "tasks/*.md",
-      "review-runs/**/*.json"
+      "tasks/*.md"
+    ],
+    "legacy_ignored_prefixes": [
+      "review-runs/",
+      "reviews/materials/"
     ],
     "max_files_by_mode": {
       "plan_only": 6,
