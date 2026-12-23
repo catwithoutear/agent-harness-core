@@ -1008,7 +1008,10 @@ export async function run(test) {
       "skills/review/harness-review/SKILL.md",
       "rules/loop-contract.md",
       "templates/user-global/AGENTS.md",
-      "templates/changes/implementation-design/07-constraints.md"
+      "templates/changes/implementation-design/07-constraints.md",
+      "templates/changes/decisions/decision-record.md",
+      "skills/workflow/grill-with-docs/SKILL.md",
+      "skills/change/diagnose/SKILL.md"
     ]) {
       const text = fs.readFileSync(path.join(packageRoot, rel), "utf8");
       assert.doesNotMatch(
@@ -1042,5 +1045,35 @@ export async function run(test) {
     const constraints = read("templates/changes/implementation-design/07-constraints.md");
     assert.match(constraints, /deletion\/existing-seam check/i);
     assert.match(constraints, /comply with repo rules and target toolchains/i);
+  });
+
+  await test("mental-model engineering guardrails stay in their owning assets", () => {
+    const read = (rel) => fs.readFileSync(path.join(packageRoot, rel), "utf8").replace(/\s+/g, " ");
+
+    const constitution = read("templates/user-global/AGENTS.md");
+    assert.match(constitution, /isolation, idempotency, or rollback margins backed by real failure paths/i);
+
+    const loop = read("rules/loop-contract.md");
+    assert.match(loop, /including status quo or the smallest baseline change unless blocked/i);
+
+    const decisionTemplate = read("templates/changes/decisions/decision-record.md");
+    assert.match(
+      decisionTemplate,
+      /Compare the options \(including status quo or smallest baseline change unless blocked\)/i
+    );
+    assert.match(decisionTemplate, /Second-order \/ downstream effects:/i);
+
+    const grillWithDocs = read("skills/workflow/grill-with-docs/SKILL.md");
+    assert.match(grillWithDocs, /Could second-order effects follow/i);
+    assert.match(grillWithDocs, /at least one disconfirming counterexample/i);
+
+    const diagnose = read("skills/change/diagnose/SKILL.md");
+    assert.match(diagnose, /confirm feedback has settled before stacking another change/i);
+    assert.match(diagnose, /confirming and disconfirming signals \(with at least one falsifying check\)/i);
+    assert.match(diagnose, /fixes the owning invariant rather than masking a symptom/i);
+    assert.match(
+      diagnose,
+      /\| Hypothesis \| Confirming \/ disconfirming signal \| Check performed \| Result \| Decision \|/
+    );
   });
 }

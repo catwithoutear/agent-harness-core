@@ -51,7 +51,8 @@ Do not use it for:
    Choose a signal that distinguishes the reported symptom, preserving relevant
    call order, repeated use, state, and inputs. If a narrower proxy omits part
    of the original scenario, record that limit. Reduce one relevant factor at a
-   time only while the failure signal remains meaningful.
+   time only while the failure signal remains meaningful. For async, cached, or
+   delayed systems, confirm feedback has settled before stacking another change.
 
    For a new test or validation scenario, use `verification-first` for test
    design and evidence credibility. If no discriminating loop can run, record
@@ -61,11 +62,14 @@ Do not use it for:
    persistence, executor, state transition, or output boundary as relevant.
 5. Compare with at least one local precedent before adapting behavior.
 6. Form one active hypothesis at a time. For each hypothesis, record expected
-   evidence, the check performed, observed result, and decision.
+   confirming and disconfirming signals (with at least one falsifying check),
+   the check performed, observed result, and decision.
 7. Stop when root cause has a believable failure path and a minimal change
-   surface, then hand off to `change-planner`. If the path remains unconfirmed,
-   hand off only the investigation evidence and next diagnostic observation, not
-   an implementation-ready task.
+   surface that fixes the owning invariant rather than masking a symptom
+   (escalate repeated local guards to the upstream contract), then hand off to
+   `change-planner`. If the path remains unconfirmed, hand off only the
+   investigation evidence and next diagnostic observation, not an
+   implementation-ready task.
 
 ## Research Artifact
 
@@ -85,7 +89,7 @@ equivalent artifact:
 ## Hypothesis Table
 
 ```markdown
-| Hypothesis | Evidence expected if true | Check performed | Result | Decision |
+| Hypothesis | Confirming / disconfirming signal | Check performed | Result | Decision |
 |---|---|---|---|---|
 | | | | confirmed / rejected / unknown | |
 ```

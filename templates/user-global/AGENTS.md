@@ -34,6 +34,9 @@ iterations, re-evaluate from the goal against current source rather than
 anchoring on "lighter than an earlier draft" or keeping review-authored
 defenses; after 2 consecutive document-only revision rounds on a non-trivial
 design, ground the next check directly in repository source before continuing.
+Cut incidental complexity, redundant state, and speculative wrappers without
+stripping isolation, idempotency, or rollback margins backed by real failure
+paths.
 
 ## 3. Base Conclusions on Evidence
 

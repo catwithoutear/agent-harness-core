@@ -52,6 +52,8 @@ asking the user. User attention is for decisions that evidence cannot settle.
 - Is the work sliced by behavior rather than file ownership?
 - Are validation and rollback concrete enough for another engineer?
 - Is a refactor hidden inside a bug fix?
+- Could second-order effects follow (retry/cache cascades, fallbacks or
+  relaxed checks masking defects, or migration lock-in)?
 - For detailed designs, are topology, file ownership, dependency order, and
   verification claims concrete enough to challenge before a formal readiness
   gate?
@@ -65,7 +67,8 @@ evidence-first:
 1. Extract explicit and implicit assumptions. Treat them as the attack surface.
 2. Verify factual claims against artifacts or source: file paths, API behavior,
    call paths, constraints, and compatibility claims. Mark unverified claims as
-   unknown instead of accepting them.
+   unknown instead of accepting them. Search for at least one disconfirming
+   counterexample before marking a load-bearing claim verified.
 3. Run a pre-mortem: assume the plan was implemented and failed later, then
    name 3-5 realistic failure scenarios.
 4. Categorize concerns as correctness, completeness, performance,

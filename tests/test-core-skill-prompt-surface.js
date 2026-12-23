@@ -13,12 +13,17 @@ import { measureCoreSkillPromptSurface } from "../lib/core-skill-prompt-surface.
 // A core skill's prompt surface may grow only when the same change updates the
 // matching baseline and records why. Never round a measurement down to fit a
 // baseline.
+// Post-3.0.0 baseline update (+536 chars on defaultLoadedCoreSkillChars and
+// coreSkillPackageChars): adds second-order/disconfirmation checks in
+// grill-with-docs (+231) and delayed-feedback settling, confirming/disconfirming
+// hypothesis signals/table header, and invariant-vs-symptom escalation in
+// diagnose (+305).
 const V2_PACKAGE_BASELINE_CHARS = 584504;
 
 const BASELINES = Object.freeze({
   alwaysOnCoreSkillDescriptionChars: 3470,
-  defaultLoadedCoreSkillChars: 97171,
-  coreSkillPackageChars: 154022,
+  defaultLoadedCoreSkillChars: 97707,
+  coreSkillPackageChars: 154558,
   maxSingleCoreSkillChars: 8619
 });
 
