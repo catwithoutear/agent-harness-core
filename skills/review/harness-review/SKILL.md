@@ -17,8 +17,8 @@ When dispatching `reviewer` (for code, design, plan, or `re-review`):
   re-review`). Raw inline text is allowed only for uncommitted in-chat drafts.
 - Include only traceable `USER_ADJUDICATED` constraints (direct user quotes,
   issue text, or checked-in `DR-*` paths).
-- Strip parent-agent reasoning, self-justifications, prior-implementation
-  anchors, and "already fixed / do not overturn" orders.
+- Strip parent-agent reasoning, self-defense, prior-baseline anchors, and
+  "already simplified / fixed / do not overturn" claims.
 - Do not fabricate JSON read receipts or require a coverage-verifier subagent.
 
 ## Inline Execution (No Subagent)

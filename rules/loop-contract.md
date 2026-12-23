@@ -75,20 +75,21 @@ remain boundaries. A phase, slice, review, or command is not overall completion.
 If the objective is incomplete, take the smallest safe in-scope next action and
 repeat correction, review, and verification without asking the user to say
 "continue". Findings, failed checks, `NOT_READY`, incomplete work, missing
-evidence, and ordinary technical uncertainty feed the next iteration. A handoff
-or context-compaction checkpoint must preserve the exact next action and does
-not terminate convergence.
+evidence, and ordinary technical uncertainty feed the next iteration; a handoff
+or compaction checkpoint preserves the exact next action and continues the loop.
 
-Before acting on a multi-item fix plan from reviews or parallel passes, check
-whether findings stem from a zero-precedent mechanism or earlier patch. Prefer
-reverting to a proven baseline that removes the hazard class over layering extra
-locks, pools, or barriers for runtime invariants the host does not guarantee.
+Before acting on a multi-item fix plan, check whether findings stem from a
+zero-precedent mechanism or earlier patch; prefer reverting to a proven baseline
+that removes the hazard class over layering extra locks, pools, or barriers.
+Likewise, cap consecutive document-only design revision or review rounds at 2
+before a source-grounded `reviewer` (`Mode: design`) deletion audit; when
+cutting a heavy mechanism, re-evaluate the whole indirection chain from the goal
+instead of anchoring on "lighter than v1" or keeping a smaller wrapper/registry.
 
 Finish only when every applicable acceptance criterion passes. Pause dependent
-work with `NEEDS_USER_DECISION` when an owner-controlled decision cannot be
-resolved from accepted requirements and current evidence. `READY_WITH_NOTES` is
-completion only when the acceptance criteria explicitly allow every residual
-note.
+work with `NEEDS_USER_DECISION` when an owner decision cannot be resolved from
+accepted requirements and current evidence. `READY_WITH_NOTES` completes only
+when acceptance criteria explicitly allow every residual note.
 
 If the same check or an external blocker fails 2 consecutive times, stop and
 record the gap and exact next action instead of widening edits blindly or
