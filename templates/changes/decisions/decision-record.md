@@ -25,8 +25,9 @@ below before the solution-design review.
 
 ## Alternatives Considered
 
-Compare the options against the criteria, record the evidence for each option,
-and name the criterion and the reason each rejected option was rejected.
+Compare the options (including status quo or smallest baseline change unless
+blocked) against the criteria, record the evidence for each option, and name
+the criterion and the reason each rejected option was rejected.
 
 - Criteria:
   - <criterion from the accepted requirement or design constraint>
@@ -42,4 +43,6 @@ and name the criterion and the reason each rejected option was rejected.
 
 - Positive:
 - Negative:
+- Second-order / downstream effects: <cascades, retry/cache amplification,
+  masked defects, check gaming, or migration lock-in>
 - Follow-up:

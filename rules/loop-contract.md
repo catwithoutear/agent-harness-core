@@ -48,7 +48,8 @@ owned by `schemas/change-workspace.schema.json`.
 When a meaningful design choice remains open after the proposal is challenged,
 record the comparison before the solution-design review:
 
-- at least two options, or one option with a written justification;
+- at least two options, or one option with a written justification, including
+  status quo or the smallest baseline change unless blocked;
 - the criteria drawn from the accepted requirements or design constraints;
 - the evidence for each option;
 - the selected option and, for each rejected option, the criterion and the
@@ -59,9 +60,8 @@ record the comparison before the solution-design review:
 Low-risk work with a settled direction may record a one-line justification
 instead. `add-decision` writes only the section skeleton; fill every comparison
 field above before the solution-design review. Write the record in the change
-workspace as `decisions/DR-<nnn>-<kebab-slug>.md`, using the projected
-decision-record template
-(`.changes/templates/decisions/decision-record.md`; source
+workspace as `decisions/DR-<nnn>-<kebab-slug>.md`, using
+`.changes/templates/decisions/decision-record.md` (source
 `templates/changes/decisions/decision-record.md`). This is a review judgment: no
 validator infers that a choice was meaningful.
 
