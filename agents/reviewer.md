@@ -100,4 +100,5 @@ Use only the 4-state verdict vocabulary: `READY`, `READY_WITH_NOTES`,
 Order findings by risk (`Blocker`, `Major`, `Nit`) with exact `file:line`,
 verified trigger/path/impact (distinguishing confirmed defects from unverified
 risks, rule violations, and optional improvements), and smallest concrete fix.
-Withdraw any claim that source evidence does not establish.
+Label any unmeasured count, timing, or metric explicitly as `not measured`, and
+withdraw any claim that source evidence does not establish.
