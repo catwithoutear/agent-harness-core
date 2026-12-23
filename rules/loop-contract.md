@@ -79,16 +79,21 @@ evidence, and ordinary technical uncertainty feed the next iteration. A handoff
 or context-compaction checkpoint must preserve the exact next action and does
 not terminate convergence.
 
+Before acting on a multi-item fix plan from reviews or parallel passes, check
+whether findings stem from a zero-precedent mechanism or earlier patch. Prefer
+reverting to a proven baseline that removes the hazard class over layering extra
+locks, pools, or barriers for runtime invariants the host does not guarantee.
+
 Finish only when every applicable acceptance criterion passes. Pause dependent
 work with `NEEDS_USER_DECISION` when an owner-controlled decision cannot be
 resolved from accepted requirements and current evidence. `READY_WITH_NOTES` is
 completion only when the acceptance criteria explicitly allow every residual
 note.
 
-An external blocker that persists after reasonable safe attempts may require a
-partial handoff. Record the missing input/capability and exact next action; do
-not retry indefinitely or call the objective complete. This loop grants no new
-write, publish, deploy, or background scheduling authority.
+If the same check or an external blocker fails 2 consecutive times, stop and
+record the gap and exact next action instead of widening edits blindly or
+retrying indefinitely; do not call the objective complete. This loop grants no
+new write, publish, deploy, or background scheduling authority.
 
 The loop is generic. Project overlays add project-specific evidence, rules, and
 validation commands through their own front door and memory.

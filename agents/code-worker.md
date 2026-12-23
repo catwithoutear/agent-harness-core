@@ -67,5 +67,6 @@ Return:
 1. Status: `COMPLETE` or one stop condition above.
 2. Scope implemented and files modified (`path:line` summary).
 3. Local precedents reused and invariants preserved.
-4. Exact validation commands run and concise observed results.
+4. Exact validation commands run and concise observed results (label any
+   unmeasured count, timing, or metric explicitly as `not measured`).
 5. Unverified paths, residual risks, or follow-up needed from `reviewer`.
