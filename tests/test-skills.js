@@ -1006,14 +1006,41 @@ export async function run(test) {
       "agents/reviewer.md",
       "agents/code-worker.md",
       "skills/review/harness-review/SKILL.md",
-      "rules/loop-contract.md"
+      "rules/loop-contract.md",
+      "templates/user-global/AGENTS.md",
+      "templates/changes/implementation-design/07-constraints.md"
     ]) {
       const text = fs.readFileSync(path.join(packageRoot, rel), "utf8");
       assert.doesNotMatch(
         text,
-        /DBackup|dbackup2|cnware|Job_Result|Mount_Executor|ACE_ERROR|ACE_INLINE|ACE_SYNCH|json_spirit|merge_vm_entries|cppstyle|cspell|std::unique_ptr/i,
-        `${rel} must stay project-agnostic`
+        /DBackup|dbackup2|cnware|Job_Result|Mount_Executor|ACE_ERROR|ACE_INLINE|ACE_SYNCH|json_spirit|merge_vm_entries|cppstyle|cspell|std::unique_ptr|egm-review-loop|design_critic|zoom_out|MinGW/i,
+        `${rel} must stay project- and plugin-agnostic`
       );
     }
+  });
+
+  await test("design deletion-audit and anti-anchoring guardrails stay in their owning assets", () => {
+    const read = (rel) => fs.readFileSync(path.join(packageRoot, rel), "utf8").replace(/\s+/g, " ");
+    const constitution = read("templates/user-global/AGENTS.md");
+    assert.match(constitution, /lighter than an earlier draft/i);
+    assert.match(constitution, /2 consecutive document-only revision rounds/i);
+
+    const loop = read("rules/loop-contract.md");
+    assert.match(loop, /cap consecutive document-only design revision or review rounds at 2/i);
+    assert.match(loop, /`reviewer` \(`Mode: design`\) deletion audit/);
+    assert.match(loop, /re-evaluate the whole indirection chain from the goal/i);
+
+    const reviewer = read("agents/reviewer.md");
+    assert.match(reviewer, /speculative defenses\/quotas\/NFRs added in earlier review rounds/i);
+    assert.match(reviewer, /In `Mode: design`, test every new class, virtual hook, registry/i);
+    assert.match(reviewer, /separating deletable bloat from load-bearing invariants/i);
+    assert.match(reviewer, /never to `Mode: design` docs proposing code, interface, concurrency, or build changes/i);
+
+    const reviewSkill = read("skills/review/harness-review/SKILL.md");
+    assert.match(reviewSkill, /already simplified \/ fixed \/ do not overturn/i);
+
+    const constraints = read("templates/changes/implementation-design/07-constraints.md");
+    assert.match(constraints, /deletion\/existing-seam check/i);
+    assert.match(constraints, /comply with repo rules and target toolchains/i);
   });
 }

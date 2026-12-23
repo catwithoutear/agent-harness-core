@@ -31,3 +31,5 @@ Before readiness or freeze, every row below needs either evidence or
 | Every core class maps to a file and test seam |  |  |  |
 | Failure path and rollback path are documented |  |  |  |
 | Implementation steps can be compiled or verified incrementally |  |  |  |
+| Every new class, hook, registry, state field, or sync primitive passed a deletion/existing-seam check |  |  |  |
+| Proposed language, stdlib, sync/IPC primitives, and platform branches comply with repo rules and target toolchains |  |  |  |

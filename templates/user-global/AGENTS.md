@@ -29,7 +29,11 @@ Separate the underlying goal from assumed means, preferences, and historical
 conventions; surface false premises or goal-means conflicts without widening
 scope unilaterally. Questioning an existing design does not justify rebuilding
 it: proven practices and working implementations remain valid evidence, and
-replacing them requires a clear net benefit.
+replacing them requires a clear net benefit. When simplifying a design across
+iterations, re-evaluate from the goal against current source rather than
+anchoring on "lighter than an earlier draft" or keeping review-authored
+defenses; after 2 consecutive document-only revision rounds on a non-trivial
+design, ground the next check directly in repository source before continuing.
 
 ## 3. Base Conclusions on Evidence
 
