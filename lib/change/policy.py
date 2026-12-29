@@ -9,6 +9,8 @@ from pathlib import Path
 
 POLICY_VERSION = 1
 
+DECISION_ID_REGEX = r"^DR-\d{3}$"
+
 STATUSES = {
     "draft",
     "reviewed",
@@ -62,6 +64,7 @@ ARTIFACTS = {
     "specs-index": ArtifactPolicy("specs-index", naming="specs/README.md"),
     "decision-record": ArtifactPolicy(
         "decision-record",
+        optional_fields=("description", "supersedes"),
         naming="decisions/DR-<nnn>-<kebab-slug>.md",
         template="templates/changes/decisions/decision-record.md",
     ),
@@ -140,6 +143,7 @@ COMMANDS = {
     "index": "harness-change-doc index",
     "add_implementation_design": "harness-change-doc add-implementation-design",
     "add_review": "harness-change-doc add-review",
+    "set_status": "harness-change-doc set-status <change> --path <rel-path> --status <status>",
     "relation": 'harness-change-doc relation <change> --target <change-id> --type <type> --reason "..."',
     "migrate": "harness-change-doc migrate --dry-run",
 }
@@ -251,3 +255,33 @@ def projection_policy() -> dict:
 
 def repo_relative(path: Path, repo_root: Path) -> str:
     return path.relative_to(repo_root).as_posix()
+
+
+def find_decision_supersedes_cycle(start_id: str, graph: dict[str, list[str]]):
+    path_stack: list[str] = []
+    on_path: set[str] = set()
+    visited: set[str] = set()
+    cycle = None
+
+    def visit(node_id: str):
+        nonlocal cycle
+        path_stack.append(node_id)
+        on_path.add(node_id)
+        visited.add(node_id)
+        for next_id in graph.get(node_id, []):
+            if next_id not in graph:
+                continue
+            if next_id == start_id:
+                cycle = [*path_stack, start_id]
+                break
+            if next_id in on_path or next_id in visited:
+                continue
+            visit(next_id)
+            if cycle:
+                break
+        if not cycle:
+            path_stack.pop()
+            on_path.discard(node_id)
+
+    visit(start_id)
+    return cycle

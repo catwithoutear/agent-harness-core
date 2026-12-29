@@ -18,7 +18,7 @@ import policy
 import root_resolution
 
 
-FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+FRONT_MATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL)
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -31,22 +31,29 @@ def write_text(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def strip_outer_quotes(value: str) -> str:
+    if len(value) >= 2 and (
+        (value.startswith('"') and value.endswith('"'))
+        or (value.startswith("'") and value.endswith("'"))
+    ):
+        return value[1:-1]
+    return value
+
+
 def parse_scalar(value: str):
     value = value.strip()
     if value.startswith("[") and value.endswith("]"):
         body = value[1:-1].strip()
         if not body:
             return []
-        return [item.strip().strip('"').strip("'") for item in body.split(",")]
-    return value.strip('"').strip("'")
+        return [strip_outer_quotes(item.strip()) for item in body.split(",")]
+    return strip_outer_quotes(value)
 
 
-def parse_front_matter(path: Path) -> dict:
-    if not path.exists() or path.suffix != ".md":
-        return {}
-    match = FRONT_MATTER_RE.match(read_text(path))
+def parse_front_matter_text(text: str):
+    match = FRONT_MATTER_RE.match(text)
     if not match:
-        return {}
+        return None
     data = {}
     for line in match.group(1).splitlines():
         if not line.strip() or line.lstrip().startswith("#") or ":" not in line:
@@ -54,6 +61,12 @@ def parse_front_matter(path: Path) -> dict:
         key, value = line.split(":", 1)
         data[key.strip()] = parse_scalar(value)
     return data
+
+
+def parse_front_matter(path: Path) -> dict:
+    if not path.exists() or path.suffix != ".md":
+        return {}
+    return parse_front_matter_text(read_text(path)) or {}
 
 
 def markdown_table_after_heading(text: str, heading: str):
@@ -186,30 +199,64 @@ def read_relations(readme_path: Path, relations_policy: dict):
     ]
 
 
-def front_matter(artifact: str, status: str, tags, description: str) -> str:
+def format_front_matter_line(key: str, value) -> str:
+    if isinstance(value, (list, tuple)):
+        return f"{key}: [{', '.join(value)}]"
+    if key == "description":
+        return f'{key}: "{value}"'
+    return f"{key}: {value}"
+
+
+def front_matter(artifact: str, status: str, tags, description: str, extra_fields: dict | None = None) -> str:
     tag_list = ", ".join(tags)
-    return "\n".join(
-        [
-            "---",
-            f"artifact: {artifact}",
-            f"status: {status}",
-            f"tags: [{tag_list}]",
-            f'description: "{description}"',
-            "---",
-            "",
-        ]
-    )
+    lines = [
+        "---",
+        f"artifact: {artifact}",
+        f"status: {status}",
+        f"tags: [{tag_list}]",
+        f'description: "{description}"',
+    ]
+    if extra_fields:
+        for key, value in extra_fields.items():
+            if value is None:
+                continue
+            if isinstance(value, (list, tuple)) and not value:
+                continue
+            lines.append(format_front_matter_line(key, value))
+    lines.extend(["---", ""])
+    return "\n".join(lines)
 
 
-def ensure_child_index(directory_path: Path, directory: str) -> None:
+def update_front_matter(text: str, updates: dict) -> str:
+    match = re.match(r"\A---(\r?\n)(.*?)(\r?\n)---(\r?\n|\Z)", text, re.DOTALL)
+    if not match:
+        raise ValueError("missing YAML front matter")
+    newline = match.group(1)
+    header_lines = match.group(2).splitlines()
+    pending = {
+        key: format_front_matter_line(key, value)
+        for key, value in updates.items()
+        if value is not None
+    }
+    next_header_lines = []
+    for line in header_lines:
+        if line.strip() and not line.lstrip().startswith("#") and ":" in line:
+            key = line.split(":", 1)[0].strip()
+            if key in pending:
+                next_header_lines.append(pending.pop(key))
+                continue
+        next_header_lines.append(line)
+    for line in pending.values():
+        next_header_lines.append(line)
+    rest = text[match.end() :]
+    return f"---{newline}{newline.join(next_header_lines)}{match.group(3)}---{match.group(4)}{rest}"
+
+
+def render_child_index(directory: str) -> str:
     contract = policy.CHANGE_CHILD_DIRECTORIES[directory]
-    index_path = directory_path / "README.md"
-    if index_path.exists():
-        return
     title = directory.replace("-", " ").title()
     columns = contract["columns"]
-    write_text(
-        index_path,
+    return (
         front_matter(contract["index_artifact"], "draft", default_tags_for_artifact(contract["index_artifact"]), f"{title} index.")
         + "\n".join(
             [
@@ -225,8 +272,15 @@ def ensure_child_index(directory_path: Path, directory: str) -> None:
                 "|" + "|".join("---" for _ in columns) + "|",
             ]
         )
-        + "\n",
+        + "\n"
     )
+
+
+def ensure_child_index(directory_path: Path, directory: str) -> None:
+    index_path = directory_path / "README.md"
+    if index_path.exists():
+        return
+    write_text(index_path, render_child_index(directory))
 
 
 def default_tags_for_artifact(artifact: str):
@@ -345,6 +399,26 @@ def upsert_markdown_table_row_after_heading(text: str, heading: str, expected_co
         return text, False, False
     lines[match_index] = row
     return "\n".join(lines), True, False
+
+
+def update_markdown_table_row_after_heading(text: str, heading: str, expected_columns, matches_row, build_row):
+    lines = text.split("\n")
+    divider_index, table_end = markdown_table_region(lines, heading, expected_columns)
+    match_index = None
+    existing_cells = None
+    for index in range(divider_index + 1, table_end):
+        cells = split_table_row(lines[index])
+        if matches_row(cells):
+            match_index = index
+            existing_cells = cells
+            break
+    if match_index is None:
+        return False, text, False, None
+    row = build_row(existing_cells)
+    if lines[match_index].strip() == row.strip():
+        return True, text, False, existing_cells
+    lines[match_index] = row
+    return True, "\n".join(lines), True, existing_cells
 
 
 def next_number(directory_path: Path, pattern: str) -> int:
@@ -485,21 +559,23 @@ def command_index(args) -> int:
 def build_index(root: Path, task: str):
     target = change_dir(root, task)
     task_tags = parse_tag_registry(target / "README.md", "Task Tag Registry")
+    child_index_cache: dict[str, set[str]] = {}
     artifacts = []
     for path in sorted(p for p in target.rglob("*.md") if p.is_file()):
         rel_path = path.relative_to(target).as_posix()
         meta = parse_front_matter(path)
         artifact_name = meta.get("artifact") or infer_change_artifact(rel_path)
-        artifacts.append(
-            {
-                "path": rel_path,
-                "artifact": artifact_name,
-                "status": meta.get("status"),
-                "tags": meta.get("tags", []),
-                "description": meta.get("description", ""),
-                "indexed": is_indexed_child(target, rel_path),
-            }
-        )
+        entry = {
+            "path": rel_path,
+            "artifact": artifact_name,
+            "status": meta.get("status"),
+            "tags": meta.get("tags", []),
+            "description": meta.get("description", ""),
+            "indexed": is_indexed_child(target, rel_path, child_index_cache),
+        }
+        if isinstance(meta.get("supersedes"), list) and meta["supersedes"]:
+            entry["supersedes"] = meta["supersedes"]
+        artifacts.append(entry)
     schema, relations_policy = relation_policy_for(root)
     relations = [
         {**relation, "resolved": resolve_relation_target(root, schema, relation["change"])}
@@ -525,18 +601,25 @@ def infer_change_artifact(rel_path: str):
     return None
 
 
-def is_indexed_child(target: Path, rel_path: str) -> bool:
+def is_indexed_child(target: Path, rel_path: str, cache: dict | None = None) -> bool:
     parts = rel_path.split("/", 1)
     if len(parts) == 1:
         return True
     directory, child = parts
     if directory not in policy.CHANGE_CHILD_DIRECTORIES or child == "README.md":
         return True
+    if cache is not None and directory in cache:
+        return child in cache[directory]
     index_path = target / directory / "README.md"
     if not index_path.exists():
+        if cache is not None:
+            cache[directory] = set()
         return False
     rows = markdown_table_after_heading(read_text(index_path), "Child Index")
-    return any(row.get("path", "").strip("`") == child for row in rows)
+    indexed_set = {row.get("path", "").strip("`") for row in rows}
+    if cache is not None:
+        cache[directory] = indexed_set
+    return child in indexed_set
 
 
 def command_relation(args) -> int:
@@ -773,18 +856,541 @@ def write_design_file(path: Path, body: str, force: bool, created: list[Path], s
     created.append(path)
 
 
-def command_add_decision(args) -> int:
-    return add_child_document(
-        args,
-        directory="decisions",
-        artifact="decision-record",
-        filename_builder=lambda directory_path: maker_name(
-            "DR", next_number(directory_path, r"DR-(\d+)"), kebab_slug(args.slug)
-        ),
-        order_builder=lambda path: path.stem.split("-", 2)[1],
-        title=f"DR: {args.slug}",
-        sections=["## Context", "## Decision", "## Alternatives Considered", "## Consequences"],
+def validate_description_text(value: str, label: str = "--description") -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return f"{label} must be a non-empty single-line string"
+    if re.search(r'[\r\n|"]', value):
+        return f"{label} must be one line and must not contain '|', '\"', or newlines"
+    return None
+
+
+def parse_supersedes_list(raw_value: str):
+    if not isinstance(raw_value, str) or not raw_value.strip():
+        return None, "--supersedes requires one or more DR IDs (clearing via empty value is not supported)"
+    items = split_csv(raw_value)
+    if not items:
+        return None, "--supersedes requires one or more DR IDs (clearing via empty value is not supported)"
+    seen = set()
+    for dr_id in items:
+        if not re.fullmatch(policy.DECISION_ID_REGEX, dr_id):
+            return None, f"invalid supersedes id {dr_id}; expected DR-<nnn>"
+        if dr_id in seen:
+            return None, f"duplicate supersedes id {dr_id}"
+        seen.add(dr_id)
+    return items, None
+
+
+def scan_decision_records(decisions_dir: Path):
+    by_id = {}
+    duplicate_ids = set()
+    entries = []
+    if not decisions_dir.exists():
+        return {"by_id": by_id, "duplicate_ids": duplicate_ids, "entries": entries}
+    names = sorted(
+        p.name
+        for p in decisions_dir.glob("*.md")
+        if p.is_file() and p.name != "README.md" and not p.name.endswith("-template.md")
     )
+    for filename in names:
+        match = re.fullmatch(r"DR-(\d{3})-[a-z0-9]+(?:-[a-z0-9]+)*\.md", filename)
+        if not match:
+            continue
+        dr_id = f"DR-{match.group(1)}"
+        file_path = decisions_dir / filename
+        text = read_text(file_path)
+        metadata = parse_front_matter_text(text)
+        entry = {
+            "id": dr_id,
+            "filename": filename,
+            "rel_path": f"decisions/{filename}",
+            "file_path": file_path,
+            "text": text,
+            "metadata": metadata,
+        }
+        entries.append(entry)
+        if dr_id in by_id:
+            duplicate_ids.add(dr_id)
+        else:
+            by_id[dr_id] = entry
+    return {"by_id": by_id, "duplicate_ids": duplicate_ids, "entries": entries}
+
+
+def validate_supersedes_targets(source_id: str, supersedes_ids: list[str], scan_result: dict) -> str | None:
+    for target_id in supersedes_ids:
+        if target_id == source_id:
+            return f"decision record must not supersede itself ({target_id})"
+        if target_id in scan_result["duplicate_ids"]:
+            return f"ambiguous supersedes target (duplicate id): {target_id}"
+        if target_id not in scan_result["by_id"]:
+            return f"supersedes target not found: {target_id}"
+    graph: dict[str, list[str]] = {}
+    for entry in scan_result["entries"]:
+        if entry["id"] in scan_result["duplicate_ids"] or entry["id"] in graph:
+            continue
+        meta = entry["metadata"] or {}
+        edges = meta.get("supersedes") if isinstance(meta.get("supersedes"), list) else []
+        graph[entry["id"]] = edges
+    graph[source_id] = supersedes_ids
+    cycle = policy.find_decision_supersedes_cycle(source_id, graph)
+    if cycle:
+        return f"decision supersedes cycle: {' -> '.join(cycle)}"
+    return None
+
+
+def find_active_superseder(target_id: str, scan_result: dict):
+    for entry in scan_result["entries"]:
+        if entry["id"] == target_id:
+            continue
+        meta = entry["metadata"] or {}
+        if meta.get("status") != "frozen":
+            continue
+        edges = meta.get("supersedes")
+        if isinstance(edges, list) and target_id in edges:
+            return entry
+    return None
+
+
+def format_child_index_row(directory: str, filename: str, artifact_name: str, status: str, existing_cells, description: str) -> str:
+    if re.search(r"[\r\n|]", str(description or "")):
+        raise ValueError(
+            f"{filename}: Child Index description must be one line and must not contain '|' "
+            "(fix front matter description or pass --description)"
+        )
+    columns = policy.directory_index_fields(directory)
+    existing_row = {
+        column: (existing_cells[idx] if idx < len(existing_cells) else "")
+        for idx, column in enumerate(columns)
+    }
+    values = {
+        "path": f"`{filename}`",
+        "artifact": existing_row.get("artifact") or artifact_name,
+        "status": status,
+        "order": existing_row.get("order") or "",
+        "date_key": existing_row.get("date_key") or "",
+        "description": description,
+    }
+    return "| " + " | ".join(values.get(column, "") for column in columns) + " |"
+
+
+def plan_cascade_supersede(working_index_text: str, index_path: Path, supersedes: list[str], scan_result: dict):
+    columns = policy.directory_index_fields("decisions")
+    target_writes: list[tuple[Path, str]] = []
+    superseded_targets: list[dict] = []
+    next_index_text = working_index_text
+
+    for target_id in supersedes:
+        target_entry = scan_result["by_id"][target_id]
+        if target_entry["metadata"] is None:
+            return None, [], [], f"{target_entry['file_path']}: missing YAML front matter"
+        prev_status = target_entry["metadata"].get("status") or ""
+
+        def _build_target_row(existing_cells, entry=target_entry):
+            existing_row = {
+                col: (existing_cells[idx] if idx < len(existing_cells) else "")
+                for idx, col in enumerate(columns)
+            }
+            row_desc = entry["metadata"].get("description") or existing_row.get("description") or ""
+            return format_child_index_row(
+                "decisions",
+                entry["filename"],
+                "decision-record",
+                "superseded",
+                existing_cells,
+                row_desc,
+            )
+
+        try:
+            found, next_index_text, row_updated, _cells = update_markdown_table_row_after_heading(
+                next_index_text,
+                "Child Index",
+                columns,
+                lambda cells, fn=target_entry["filename"]: bool(cells) and cells[0] == fn,
+                _build_target_row,
+            )
+        except ValueError as exc:
+            return None, [], [], str(exc)
+        if not found:
+            return None, [], [], f"{index_path}: missing Child Index entry for {target_entry['filename']}"
+        next_target_text = update_front_matter(target_entry["text"], {"status": "superseded"})
+        target_file_changed = next_target_text != target_entry["text"]
+        target_changed = target_file_changed or row_updated
+        if target_file_changed:
+            target_writes.append((target_entry["file_path"], next_target_text))
+        superseded_targets.append(
+            {
+                "id": target_id,
+                "path": target_entry["rel_path"],
+                "previous_status": prev_status,
+                "status": "superseded",
+                "changed": target_changed,
+            }
+        )
+
+    return next_index_text, target_writes, superseded_targets, None
+
+
+def assert_safe_change_relative_path(target_dir: Path, rel_path: str):
+    if (
+        not isinstance(rel_path, str)
+        or not rel_path
+        or rel_path.startswith("/")
+        or rel_path.startswith("\\")
+        or re.match(r"^[A-Za-z]:[\\/]", rel_path)
+        or "\\" in rel_path
+    ):
+        return None, f"path must be change-relative POSIX path: {rel_path}"
+    segments = rel_path.split("/")
+    if any(not segment or segment in {".", ".."} for segment in segments):
+        return None, f"path must be normalized without '.' or '..' segments: {rel_path}"
+    current = target_dir.resolve()
+    for segment in segments:
+        current = current / segment
+        if current.is_symlink():
+            return None, f"path must not traverse a symlink: {current}"
+        if not current.exists():
+            return None, f"artifact not found: {current}"
+    if not current.is_file() or current.suffix != ".md":
+        return None, f"path must be a Markdown file: {current}"
+    return current, None
+
+
+def command_add_decision(args) -> int:
+    root, _context = resolve_root_or_error(args, args.task)
+    if root is None:
+        return 2
+    target = ensure_change_exists(root, args.task)
+    if target is None:
+        return 2
+
+    slug = (args.slug or "").strip()
+    if not slug:
+        print("ERROR: add document in decisions requires --slug", file=sys.stderr)
+        return 2
+
+    status = (args.status or "").strip()
+    if not status:
+        print("ERROR: --status requires a value", file=sys.stderr)
+        return 2
+    if not policy.status_allowed("decision-record", status):
+        allowed = ", ".join(policy.ARTIFACTS["decision-record"].allowed_statuses)
+        print(f"ERROR: status {status} is not allowed for artifact decision-record; allowed: {allowed}", file=sys.stderr)
+        return 2
+
+    if args.tags is not None and not args.tags.strip():
+        print("ERROR: --tags requires one or more tags", file=sys.stderr)
+        return 2
+    tags = split_csv(args.tags) if args.tags is not None else ["decision"]
+    if not tags:
+        print("ERROR: --tags requires one or more tags", file=sys.stderr)
+        return 2
+
+    title = f"DR: {slug}"
+    description = args.description.strip() if args.description is not None else title
+    desc_error = validate_description_text(description, "--description" if args.description is not None else "--slug")
+    if desc_error:
+        print(f"ERROR: {desc_error}", file=sys.stderr)
+        return 2
+
+    supersedes: list[str] = []
+    if args.supersedes is not None:
+        supersedes, sup_error = parse_supersedes_list(args.supersedes)
+        if sup_error:
+            print(f"ERROR: {sup_error}", file=sys.stderr)
+            return 2
+
+    decisions_dir = target / "decisions"
+    scan_result = scan_decision_records(decisions_dir)
+    next_num = next_number(decisions_dir, r"^DR-(\d+)") if decisions_dir.exists() else 1
+    order_key = f"{next_num:03d}"
+    dr_id = f"DR-{order_key}"
+    filename = f"{dr_id}-{kebab_slug(slug)}.md"
+    rel_path = f"decisions/{filename}"
+    file_path = decisions_dir / filename
+    if file_path.exists() and not args.force:
+        print(f"ERROR: document already exists: {file_path}", file=sys.stderr)
+        return 1
+
+    if supersedes:
+        target_error = validate_supersedes_targets(dr_id, supersedes, scan_result)
+        if target_error:
+            print(f"ERROR: {target_error}", file=sys.stderr)
+            return 2
+
+    index_path = decisions_dir / "README.md"
+    index_existed = index_path.exists()
+    original_index_text = read_text(index_path) if index_existed else ""
+    working_index_text = original_index_text if index_existed else render_child_index("decisions")
+    columns = policy.directory_index_fields("decisions")
+    planned_writes: list[tuple[Path, str]] = []
+    superseded_targets: list[dict] = []
+
+    if status == "frozen" and supersedes:
+        working_index_text, cascade_writes, cascade_targets, cascade_error = plan_cascade_supersede(
+            working_index_text, index_path, supersedes, scan_result
+        )
+        if cascade_error:
+            print(f"ERROR: {cascade_error}", file=sys.stderr)
+            return 1
+        planned_writes.extend(cascade_writes)
+        superseded_targets.extend(cascade_targets)
+
+    new_row = f"| `{filename}` | decision-record | {status} | {order_key} | {description} |"
+    try:
+        working_index_text = insert_markdown_table_row_after_heading(working_index_text, "Child Index", columns, new_row)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    extra_fields = {"supersedes": supersedes} if supersedes else None
+    sections = ["## Context", "## Decision", "## Alternatives Considered", "## Consequences"]
+    new_dr_text = (
+        front_matter("decision-record", status, tags, description, extra_fields)
+        + f"# {title}\n\n"
+        + "\n\n".join(sections)
+        + "\n"
+    )
+    planned_writes.append((file_path, new_dr_text))
+    index_updated = (not index_existed) or (working_index_text != original_index_text)
+    if index_updated:
+        planned_writes.append((index_path, working_index_text))
+
+    try:
+        write_files_atomically_with_rollback(planned_writes, [] if decisions_dir.exists() else [decisions_dir])
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        payload = {
+            "change_id": args.task,
+            "id": dr_id,
+            "path": rel_path,
+            "artifact": "decision-record",
+            "status": status,
+            "description": description,
+            "index_updated": index_updated,
+            "superseded_targets": superseded_targets,
+        }
+        if supersedes:
+            payload["supersedes"] = supersedes
+        print_json(payload)
+    else:
+        print(file_path)
+    return 0
+
+
+def command_set_status(args) -> int:
+    root, _context = resolve_root_or_error(args, args.task)
+    if root is None:
+        return 2
+    target = ensure_change_exists(root, args.task)
+    if target is None:
+        return 2
+
+    requested_rel_path = (args.path or "").strip()
+    new_status = (args.status or "").strip()
+    if not requested_rel_path or not new_status:
+        print("ERROR: set-status requires --path and --status", file=sys.stderr)
+        return 2
+
+    file_path, path_error = assert_safe_change_relative_path(target, requested_rel_path)
+    if path_error:
+        print(f"ERROR: {path_error}", file=sys.stderr)
+        return 2
+    rel_path = requested_rel_path
+
+    current_text = read_text(file_path)
+    metadata = parse_front_matter_text(current_text)
+    if metadata is None:
+        print(f"ERROR: {file_path}: missing YAML front matter", file=sys.stderr)
+        return 1
+    artifact_name = metadata.get("artifact")
+    if not artifact_name or artifact_name not in policy.ARTIFACTS:
+        print(f"ERROR: {file_path}: unknown artifact {artifact_name}", file=sys.stderr)
+        return 1
+    if not policy.status_allowed(artifact_name, new_status):
+        allowed = ", ".join(policy.ARTIFACTS[artifact_name].allowed_statuses)
+        print(f"ERROR: status {new_status} is not allowed for artifact {artifact_name}; allowed: {allowed}", file=sys.stderr)
+        return 2
+
+    new_description = None
+    if args.description is not None:
+        candidate_desc = args.description.strip()
+        desc_error = validate_description_text(candidate_desc, "--description")
+        if desc_error:
+            print(f"ERROR: {desc_error}", file=sys.stderr)
+            return 2
+        new_description = candidate_desc
+
+    parsed_supersedes = None
+    if args.supersedes is not None:
+        if artifact_name != "decision-record":
+            print("ERROR: --supersedes is only supported for decision-record", file=sys.stderr)
+            return 2
+        parsed_supersedes, sup_error = parse_supersedes_list(args.supersedes)
+        if sup_error:
+            print(f"ERROR: {sup_error}", file=sys.stderr)
+            return 2
+
+    parts = rel_path.split("/")
+    is_managed_child = (
+        len(parts) == 2
+        and parts[1] != "README.md"
+        and parts[0] in policy.CHANGE_CHILD_DIRECTORIES
+    )
+    managed_dir = parts[0] if is_managed_child else None
+    child_filename = parts[1] if is_managed_child else None
+
+    effective_supersedes: list[str] = []
+    scan_result = None
+    if artifact_name == "decision-record":
+        id_match = re.match(r"^DR-(\d{3})-", file_path.name)
+        self_id = f"DR-{id_match.group(1)}" if id_match else None
+        if parsed_supersedes is not None:
+            effective_supersedes = parsed_supersedes
+        elif "supersedes" in metadata:
+            raw_sup = metadata["supersedes"]
+            if not isinstance(raw_sup, list):
+                if new_status == "frozen":
+                    print(f"ERROR: {file_path}: front matter supersedes must be a list of DR IDs (e.g. [DR-001])", file=sys.stderr)
+                    return 2
+            else:
+                if new_status == "frozen" and raw_sup:
+                    seen = set()
+                    for dr_id in raw_sup:
+                        if not re.fullmatch(policy.DECISION_ID_REGEX, dr_id):
+                            print(f"ERROR: {file_path}: invalid supersedes id {dr_id}; expected DR-<nnn>", file=sys.stderr)
+                            return 2
+                        if dr_id in seen:
+                            print(f"ERROR: {file_path}: duplicate supersedes id {dr_id}", file=sys.stderr)
+                            return 2
+                        seen.add(dr_id)
+                effective_supersedes = raw_sup
+
+        if new_status != "superseded" and self_id:
+            scan_result = scan_decision_records(target / "decisions")
+            superseder = find_active_superseder(self_id, scan_result)
+            if superseder is not None:
+                print(
+                    f"ERROR: cannot set {self_id} to {new_status}; active frozen decision "
+                    f"{superseder['id']} ({superseder['rel_path']}) supersedes {self_id} "
+                    f"(supersede or demote {superseder['id']} first, or create a new DR)",
+                    file=sys.stderr,
+                )
+                return 2
+
+        if parsed_supersedes is not None or (new_status == "frozen" and effective_supersedes):
+            if not self_id:
+                print(f"ERROR: {file_path}: decision-record filename must start with DR-<nnn>-", file=sys.stderr)
+                return 1
+            if managed_dir != "decisions":
+                print(f"ERROR: {file_path}: decision-record with supersedes must live under decisions/", file=sys.stderr)
+                return 1
+            if scan_result is None:
+                scan_result = scan_decision_records(target / "decisions")
+            target_error = validate_supersedes_targets(self_id, effective_supersedes, scan_result)
+            if target_error:
+                print(f"ERROR: {target_error}", file=sys.stderr)
+                return 2
+
+    updates = {"status": new_status}
+    if new_description is not None:
+        updates["description"] = new_description
+    if parsed_supersedes is not None:
+        updates["supersedes"] = parsed_supersedes
+    next_target_text = update_front_matter(current_text, updates)
+    effective_description = new_description if new_description is not None else (metadata.get("description") or "")
+
+    index_path: Path | None = None
+    original_index_text = ""
+    working_index_text = ""
+    planned_writes: list[tuple[Path, str]] = []
+    superseded_targets: list[dict] = []
+
+    if is_managed_child:
+        index_path = target / managed_dir / "README.md"
+        if not index_path.exists():
+            print(f"ERROR: {index_path}: missing required file", file=sys.stderr)
+            return 1
+        original_index_text = read_text(index_path)
+        columns = policy.directory_index_fields(managed_dir)
+
+        def _build_self_row(existing_cells):
+            existing_row = {
+                col: (existing_cells[idx] if idx < len(existing_cells) else "")
+                for idx, col in enumerate(columns)
+            }
+            row_desc = (
+                new_description
+                if new_description is not None
+                else (metadata.get("description") or existing_row.get("description") or "")
+            )
+            return format_child_index_row(managed_dir, child_filename, artifact_name, new_status, existing_cells, row_desc)
+
+        try:
+            found, working_index_text, _updated, _cells = update_markdown_table_row_after_heading(
+                original_index_text,
+                "Child Index",
+                columns,
+                lambda cells: bool(cells) and cells[0] == child_filename,
+                _build_self_row,
+            )
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        if not found:
+            print(f"ERROR: {index_path}: missing Child Index entry for {child_filename}", file=sys.stderr)
+            return 1
+
+    if artifact_name == "decision-record" and new_status == "frozen" and effective_supersedes:
+        working_index_text, cascade_writes, cascade_targets, cascade_error = plan_cascade_supersede(
+            working_index_text, index_path, effective_supersedes, scan_result
+        )
+        if cascade_error:
+            print(f"ERROR: {cascade_error}", file=sys.stderr)
+            return 1
+        planned_writes.extend(cascade_writes)
+        superseded_targets.extend(cascade_targets)
+
+    if next_target_text != current_text:
+        planned_writes.append((file_path, next_target_text))
+    index_updated = bool(index_path is not None and working_index_text != original_index_text)
+    if index_updated:
+        planned_writes.append((index_path, working_index_text))
+
+    changed = bool(planned_writes)
+    if changed:
+        try:
+            write_files_atomically_with_rollback(planned_writes)
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+
+    previous_status = metadata.get("status")
+    if args.json:
+        payload = {
+            "change_id": args.task,
+            "path": rel_path,
+            "artifact": artifact_name,
+            "previous_status": previous_status,
+            "status": new_status,
+            "description": effective_description,
+            "changed": changed,
+            "index_updated": index_updated,
+            "superseded_targets": superseded_targets,
+        }
+        if artifact_name == "decision-record" and effective_supersedes:
+            payload["supersedes"] = effective_supersedes
+        print_json(payload)
+    elif not changed:
+        print(f"{file_path}\tunchanged")
+    else:
+        index_label = "none" if index_path is None else ("updated" if index_updated else "unchanged")
+        print(f"{file_path}\t{previous_status or '-'} -> {new_status}\tindex={index_label}")
+        for item in superseded_targets:
+            if item["changed"]:
+                print(f"SUPERSEDED\t{target / item['path']}\t{item['previous_status'] or '-'} -> superseded")
+    return 0
 
 
 def command_add_timeline(args) -> int:
@@ -1222,11 +1828,45 @@ def migration_provenance(task: str, legacy_sources: list[dict]) -> str:
 def write_atomic(path: Path, value: str | bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.tmp-{os.getpid()}")
-    if isinstance(value, bytes):
-        temporary.write_bytes(value)
-    else:
-        temporary.write_text(value, encoding="utf-8")
-    temporary.replace(path)
+    try:
+        if isinstance(value, bytes):
+            temporary.write_bytes(value)
+        else:
+            temporary.write_text(value, encoding="utf-8")
+        temporary.replace(path)
+    except Exception:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def write_files_atomically_with_rollback(planned_writes: list[tuple[Path, str]], newly_created_dirs: list[Path] | None = None) -> None:
+    snapshots = []
+    for file_path, _content in planned_writes:
+        existed = file_path.exists()
+        snapshots.append((file_path, existed, file_path.read_bytes() if existed else None))
+    written = []
+    try:
+        for idx, (file_path, content) in enumerate(planned_writes):
+            write_atomic(file_path, content)
+            written.append(snapshots[idx])
+    except Exception:
+        for file_path, existed, previous_bytes in reversed(written):
+            try:
+                if existed:
+                    write_atomic(file_path, previous_bytes)
+                else:
+                    file_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for directory in reversed(newly_created_dirs or []):
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+        raise
 
 
 def print_json(value) -> None:
@@ -1523,8 +2163,19 @@ def build_parser():
     decision_parser.add_argument("--status", default="draft")
     decision_parser.add_argument("--tags", default="decision")
     decision_parser.add_argument("--description")
+    decision_parser.add_argument("--supersedes")
     decision_parser.add_argument("--force", action="store_true")
+    decision_parser.add_argument("--json", action="store_true")
     decision_parser.set_defaults(func=command_add_decision)
+
+    set_status_parser = subparsers.add_parser("set-status")
+    set_status_parser.add_argument("task")
+    set_status_parser.add_argument("--path", required=True)
+    set_status_parser.add_argument("--status", required=True)
+    set_status_parser.add_argument("--description")
+    set_status_parser.add_argument("--supersedes")
+    set_status_parser.add_argument("--json", action="store_true")
+    set_status_parser.set_defaults(func=command_set_status)
 
     timeline_parser = subparsers.add_parser("add-timeline")
     timeline_parser.add_argument("task")

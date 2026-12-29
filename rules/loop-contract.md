@@ -53,17 +53,23 @@ record the comparison before the solution-design review:
 - the evidence for each option;
 - the selected option and, for each rejected option, the criterion and the
   reason it was rejected;
-- the assumptions the choice depends on, and the trigger that reopens the
-  decision.
+- the assumptions the choice depends on, and the trigger that reopens the decision.
 
 Low-risk work with a settled direction may record a one-line justification
 instead. `add-decision` writes only the section skeleton; fill every comparison
 field above before the solution-design review. Write the record in the change
 workspace as `decisions/DR-<nnn>-<kebab-slug>.md`, using the projected
-decision-record template
-(`.changes/templates/decisions/decision-record.md`; source
-`templates/changes/decisions/decision-record.md`). This is a review judgment: no
-validator infers that a choice was meaningful.
+decision-record template (`.changes/templates/decisions/decision-record.md`;
+source `templates/changes/decisions/decision-record.md`). This is a review
+judgment: no validator infers that a choice was meaningful.
+
+### Active Decision Guardrails
+
+In an active `.changes/<task-id>/` (resolved `state_root`, authorized execution;
+never `review-only`/`plan-only` or new workspaces), record user-confirmed pivots,
+rejections, or rollbacks as `frozen` `DR-*` and mark replaced `DR-*` `superseded`
+(no parallel guardrail section). Re-read active `frozen` `DR-*` after compaction
+or before external/subagent fixes; pause with `NEEDS_USER_DECISION` on conflict.
 
 ## Continuous Convergence
 

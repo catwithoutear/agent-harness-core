@@ -16,7 +16,7 @@ When dispatching `reviewer` (for code, design, plan, or `re-review`):
   baseline branch (`origin/<default>`), and review mode (`code | design |
   re-review`). Raw inline text is allowed only for uncommitted in-chat drafts.
 - Include only traceable `USER_ADJUDICATED` constraints (direct user quotes,
-  issue text, or checked-in `DR-*` paths).
+  issue text, or active `frozen` `DR-*` paths—never `superseded` `DR-*`).
 - Strip parent-agent reasoning, self-defense, prior-baseline anchors, and
   "already simplified / fixed / do not overturn" claims.
 - Do not fabricate JSON read receipts or require a coverage-verifier subagent.
@@ -47,5 +47,8 @@ by source evidence). Track four independent states—never collapse them into
   not replace inline thread replies.
 - For pattern-level fixes, sweep the complete task diff for sibling occurrences
   before requesting `re-review`.
-- On `NEEDS_USER_DECISION` (including `[PREMISE_BROKEN]` on `USER_ADJUDICATED`
-  constraints), stop autonomous convergence and escalate to the decision owner.
+- Before applying review fixes (including external checklists), check active
+  `frozen` `DR-*`; on conflict or `NEEDS_USER_DECISION` (including
+  `[PREMISE_BROKEN]` on `USER_ADJUDICATED` constraints), stop autonomous
+  convergence, escalate to the owner, and record any confirmed `DR-*`
+  supersession before editing.

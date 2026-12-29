@@ -1043,4 +1043,93 @@ export async function run(test) {
     assert.match(constraints, /deletion\/existing-seam check/i);
     assert.match(constraints, /comply with repo rules and target toolchains/i);
   });
+
+  await test("active decision guardrails stay single-sourced across core layers", () => {
+    const read = (rel) => fs.readFileSync(path.join(packageRoot, rel), "utf8").replace(/\s+/g, " ");
+
+    const constitution = read("templates/user-global/AGENTS.md");
+    assert.match(constitution, /Re-check active user-confirmed decisions and rejected boundaries after context compaction/i);
+    assert.match(constitution, /Update existing owning decision records when the user pivots, rejects a boundary, or supersedes/i);
+    assert.match(constitution, /Cut incidental complexity, redundant state, and speculative wrappers/i);
+    assert.doesNotMatch(
+      constitution,
+      /\.changes\/|DR-\*|state_root|harness-change-doc|Confirmed Guardrails|guarded_paths|supersede-decision/i
+    );
+
+    const loop = read("rules/loop-contract.md");
+    for (const required of [
+      "### Active Decision Guardrails",
+      "resolved `state_root`",
+      "never `review-only`/`plan-only` or new workspaces",
+      "record user-confirmed pivots, rejections, or rollbacks as `frozen` `DR-*`",
+      "mark replaced `DR-*` `superseded`",
+      "no parallel guardrail section",
+      "Re-read active `frozen` `DR-*` after compaction",
+      "pause with `NEEDS_USER_DECISION` on conflict"
+    ]) {
+      assert(loop.includes(required), `rules/loop-contract.md missing active guardrail clause: ${required}`);
+    }
+    assert.doesNotMatch(loop, /Confirmed Guardrails|guarded_paths|supersede-decision/i);
+
+    const operator = read("skills/change/change-workspace-operator/SKILL.md");
+    for (const required of [
+      "rules/loop-contract.md:Active Decision Guardrails",
+      "`review-only`, `plan-only`, or read-only tasks",
+      "locate\\|read <change-id> --artifact decision-record --status frozen",
+      "add-decision <change-id> --slug <slug> --status frozen [--supersedes DR-nnn]",
+      "set-status <change-id> --path <path> --status <draft\\|reviewed\\|frozen\\|superseded>",
+      "optional summary text, not tool-managed state"
+    ]) {
+      assert(operator.includes(required), `change-workspace-operator missing ${required}`);
+    }
+    assert.doesNotMatch(operator, /Confirmed Guardrails|guarded_paths|supersede-decision/i);
+
+    const reviewSkill = read("skills/review/harness-review/SKILL.md");
+    for (const required of [
+      "active `frozen` `DR-*` paths—never `superseded` `DR-*`",
+      "Before applying review fixes (including external checklists), check active `frozen` `DR-*`",
+      "record any confirmed `DR-*` supersession before editing"
+    ]) {
+      assert(reviewSkill.includes(required), `harness-review missing ${required}`);
+    }
+
+    const handoff = read("skills/operations/handoff-checkpoint/SKILL.md");
+    for (const required of [
+      "active `frozen` `DR-*` paths (with one-line boundaries) and `superseded` `DR-*` IDs",
+      "re-read pinned active `frozen` `DR-*` files from `state_root/.changes/<task-id>/decisions/` before editing",
+      "never carry `superseded` `DR-*` forward as active authority"
+    ]) {
+      assert(handoff.includes(required), `handoff-checkpoint missing ${required}`);
+    }
+
+    const signatures = [
+      ["non-readonly-workspace guard", /never `review-only`\/`plan-only` or new workspaces/i],
+      ["record pivots as frozen DR", /record user-confirmed pivots, rejections, or rollbacks as `frozen` `DR-\*`/i],
+      ["no parallel guardrail section", /no parallel guardrail section/i],
+      ["re-read after compaction", /re-read active `frozen` `DR-\*` after compaction/i]
+    ];
+    const excludedPrefixes = [".changes/", ".rules/", ".agents/", ".codex/", ".harness/", ".worktree/", "node_modules/"];
+    const sources = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+      cwd: packageRoot,
+      encoding: "utf8"
+    });
+    assert.equal(sources.status, 0, `git ls-files failed: ${sources.stderr}`);
+    const duplicates = [];
+    for (const relative of sources.stdout.split("\0")) {
+      if (!relative.endsWith(".md") || relative === "rules/loop-contract.md") continue;
+      if (excludedPrefixes.some((prefix) => relative.startsWith(prefix))) continue;
+      const fullPath = path.join(packageRoot, relative);
+      if (!fs.existsSync(fullPath)) continue;
+      const text = fs.readFileSync(fullPath, "utf8").replace(/\s+/g, " ");
+      const matches = signatures.filter(([, pattern]) => pattern.test(text)).map(([label]) => label);
+      if (matches.length >= 2) {
+        duplicates.push(`${relative} (${matches.join(", ")})`);
+      }
+    }
+    assert.deepEqual(
+      duplicates,
+      [],
+      `active decision guardrail contract must stay in rules/loop-contract.md; found restatement in:\n${duplicates.join("\n")}`
+    );
+  });
 }

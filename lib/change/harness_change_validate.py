@@ -16,7 +16,7 @@ import policy
 import root_resolution
 
 
-FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+FRONT_MATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL)
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 _PACKAGE_SCHEMA = None
 LEGACY_TOP_LEVEL_CHANGE_FILES = {
@@ -83,14 +83,23 @@ def valid_change_id(pattern: str, value: str) -> bool:
     return full_match(pattern, value)
 
 
+def strip_outer_quotes(value: str) -> str:
+    if len(value) >= 2 and (
+        (value.startswith('"') and value.endswith('"'))
+        or (value.startswith("'") and value.endswith("'"))
+    ):
+        return value[1:-1]
+    return value
+
+
 def parse_scalar(value: str):
     value = value.strip()
     if value.startswith("[") and value.endswith("]"):
         body = value[1:-1].strip()
         if not body:
             return []
-        return [item.strip().strip('"').strip("'") for item in body.split(",")]
-    return value.strip('"').strip("'")
+        return [strip_outer_quotes(item.strip()) for item in body.split(",")]
+    return strip_outer_quotes(value)
 
 
 def parse_front_matter(path: Path):
@@ -688,13 +697,98 @@ def validate_v2_child_directory(change_dir: Path, directory: str, allowed_local_
     for child in sorted(child_files - indexed):
         errors.append(f"{directory_path / child}: missing Child Index entry")
 
+    decision_entries = []
     for child in sorted(child_files):
         child_path = directory_path / child
-        if not re.match(contract["filename_regex"], child):
+        matches_pattern = bool(re.match(contract["filename_regex"], child))
+        if not matches_pattern:
             errors.append(f"{child_path}: filename does not match {contract['pattern']}")
         metadata = validate_front_matter(child_path, contract["child_artifact"], allowed_local_tags, errors)
         if child in indexed_rows:
             validate_child_index_row(index_path, directory, child, indexed_rows[child], metadata, errors)
+        if directory == "decisions" and matches_pattern:
+            id_match = re.match(r"^DR-(\d{3})-", child)
+            if id_match:
+                decision_entries.append(
+                    {
+                        "id": f"DR-{id_match.group(1)}",
+                        "filename": child,
+                        "file_path": child_path,
+                        "metadata": metadata,
+                    }
+                )
+    if directory == "decisions":
+        validate_decision_records(decision_entries, errors)
+
+
+def validate_decision_records(entries: list[dict], errors: list):
+    dr_by_id: dict[str, dict] = {}
+    duplicate_ids: set[str] = set()
+    for entry in entries:
+        dr_id = entry["id"]
+        if dr_id in dr_by_id:
+            duplicate_ids.add(dr_id)
+            errors.append(
+                f"{entry['file_path']}: duplicate decision id {dr_id}; already used by {dr_by_id[dr_id]['filename']}"
+            )
+        else:
+            dr_by_id[dr_id] = entry
+
+    valid_edges: dict[str, list[str]] = {}
+    for entry in entries:
+        metadata = entry["metadata"] or {}
+        edges: list[str] = []
+        if "supersedes" in metadata:
+            raw = metadata["supersedes"]
+            if not isinstance(raw, list):
+                errors.append(
+                    f"{entry['file_path']}: front matter supersedes must be a list of DR IDs (e.g. [DR-001])"
+                )
+            else:
+                seen = set()
+                for target_id in raw:
+                    if not re.fullmatch(policy.DECISION_ID_REGEX, target_id):
+                        errors.append(f"{entry['file_path']}: invalid supersedes id {target_id}; expected DR-<nnn>")
+                        continue
+                    if target_id in seen:
+                        errors.append(f"{entry['file_path']}: duplicate supersedes id {target_id}")
+                        continue
+                    seen.add(target_id)
+                    if target_id == entry["id"]:
+                        errors.append(f"{entry['file_path']}: decision record must not supersede itself ({target_id})")
+                        continue
+                    if target_id not in dr_by_id:
+                        errors.append(f"{entry['file_path']}: supersedes target not found: {target_id}")
+                        continue
+                    edges.append(target_id)
+        if entry["id"] not in duplicate_ids and entry["id"] not in valid_edges:
+            valid_edges[entry["id"]] = edges
+
+    reported_cycle_keys: set[str] = set()
+    for start_id in sorted(valid_edges):
+        cycle = policy.find_decision_supersedes_cycle(start_id, valid_edges)
+        if not cycle:
+            continue
+        cycle_key = ",".join(sorted(set(cycle)))
+        if cycle_key in reported_cycle_keys:
+            continue
+        reported_cycle_keys.add(cycle_key)
+        errors.append(f"{dr_by_id[start_id]['file_path']}: decision supersedes cycle: {' -> '.join(cycle)}")
+
+    for entry in entries:
+        metadata = entry["metadata"] or {}
+        if metadata.get("status") != "frozen":
+            continue
+        for target_id in valid_edges.get(entry["id"], []):
+            if target_id in duplicate_ids:
+                continue
+            target = dr_by_id[target_id]
+            target_status = (target["metadata"] or {}).get("status") or ""
+            if target_status != "superseded":
+                errors.append(
+                    f"{entry['file_path']}: frozen decision {entry['id']} supersedes {target_id}, "
+                    f"but {target_id} is {target_status or '(missing status)'} (expected superseded)"
+                )
 
 
 def expected_child_key(directory: str, filename: str):

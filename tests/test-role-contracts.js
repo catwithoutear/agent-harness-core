@@ -185,7 +185,8 @@ export async function run(test) {
     assert(lineCount("agents/reviewer.md") <= 110, `agents/reviewer.md exceeded 110 lines (${lineCount("agents/reviewer.md")})`);
     assert(lineCount("agents/code-worker.md") <= 85, `agents/code-worker.md exceeded 85 lines (${lineCount("agents/code-worker.md")})`);
     assert(lineCount("skills/review/harness-review/SKILL.md") <= 55, `harness-review exceeded 55 lines (${lineCount("skills/review/harness-review/SKILL.md")})`);
-    assert(lineCount("rules/loop-contract.md") <= 100, `rules/loop-contract.md exceeded 100 lines (${lineCount("rules/loop-contract.md")})`);
+    // rules/loop-contract.md ceiling bumped 100 -> 106 for ### Active Decision Guardrails SSOT.
+    assert(lineCount("rules/loop-contract.md") <= 106, `rules/loop-contract.md exceeded 106 lines (${lineCount("rules/loop-contract.md")})`);
   });
 }
 

@@ -40,6 +40,9 @@ If a required edit falls outside assigned scope, stop with `NEEDS_SCOPE`.
 4. If current source contradicts the approved plan, stop with `PLAN_CONFLICT`
    and cite exact `file:line` evidence; never silently patch around a design
    change.
+5. If an assigned edit or review fix conflicts with an active `frozen` `DR-*`
+   (ignore `superseded` `DR-*`), stop with `NEEDS_USER_DECISION` citing the
+   `DR-*` path and target `file:line`; never overturn or edit `DR-*` silently.
 
 ## Execution & Verification
 
@@ -55,7 +58,7 @@ If a required edit falls outside assigned scope, stop with `NEEDS_SCOPE`.
 
 - `NEEDS_CONTEXT`: objective, scope, source context, or validation is missing.
 - `NEEDS_SCOPE`: required edit exceeds authorized files or modules.
-- `NEEDS_USER_DECISION`: owner intent or accepted contracts conflict.
+- `NEEDS_USER_DECISION`: owner intent, active `frozen` `DR-*`, or accepted contracts conflict.
 - `PLAN_CONFLICT`: source evidence contradicts the approved plan.
 - `BLOCKED`: environment or dependency blocks safe progress.
 - `VALIDATION_FAILED`: executed validation fails after edits.

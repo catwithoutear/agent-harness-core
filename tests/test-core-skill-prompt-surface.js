@@ -15,10 +15,13 @@ import { measureCoreSkillPromptSurface } from "../lib/core-skill-prompt-surface.
 // baseline.
 const V2_PACKAGE_BASELINE_CHARS = 584504;
 
+// Active decision guardrails update (+1309 chars across change-workspace-operator,
+// harness-review, and handoff-checkpoint): adds set-status / add-decision --supersedes
+// commands, active frozen DR-* pull-dispatch/conflict checks, and handoff pinning.
 const BASELINES = Object.freeze({
   alwaysOnCoreSkillDescriptionChars: 3470,
-  defaultLoadedCoreSkillChars: 97171,
-  coreSkillPackageChars: 154022,
+  defaultLoadedCoreSkillChars: 98480,
+  coreSkillPackageChars: 155331,
   maxSingleCoreSkillChars: 8619
 });
 

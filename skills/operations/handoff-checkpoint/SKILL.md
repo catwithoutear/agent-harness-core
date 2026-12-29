@@ -17,6 +17,8 @@ history.
 - objective and current phase,
 - repositories, branches, worktrees, resolved `state_root`, and `code_root`,
 - active change workspace or explicit no-change/root-unresolved reason,
+- active `frozen` `DR-*` paths (with one-line boundaries) and `superseded`
+  `DR-*` IDs,
 - execution-map rows when present, including status, topology, branch,
   `Worktree`, dependencies, owner, and `Last Evidence`,
 - files changed and files intentionally untouched,
@@ -38,6 +40,9 @@ history.
   review, decision, or handoff artifact instead of copying logs into the map.
 - Preserve failed command output when it explains the next action.
 - Do not summarize away unresolved findings from prior reviews.
+- On resume or post-compaction continuation, re-read pinned active `frozen`
+  `DR-*` files from `state_root/.changes/<task-id>/decisions/` before editing
+  and never carry `superseded` `DR-*` forward as active authority.
 
 ## Shape
 
