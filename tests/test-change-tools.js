@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { runChangeDoc } from "../lib/change/doc-tool.js";
+import { runChangeDoc, writeFilesAtomicallyWithRollback } from "../lib/change/doc-tool.js";
 import { resolveChangeContext } from "../lib/change/root-resolution.js";
 import { runChangeValidate } from "../lib/change/validator.js";
 
@@ -2868,11 +2868,665 @@ export async function run(test) {
         assert.equal(pol.tag_registries.memory, undefined, `${label} policy still exposes memory tag registry`);
         assert.equal(pol.artifacts["memory-index"], undefined, `${label} policy still exposes memory-index`);
         assert.equal(pol.artifacts["decision-record"].template, "templates/changes/decisions/decision-record.md");
+        assert.deepEqual(pol.artifacts["decision-record"].optional_fields, ["description", "supersedes"]);
+        assert.equal(
+          pol.commands.set_status,
+          "harness-change-doc set-status <change> --path <rel-path> --status <status>"
+        );
         assert.equal(pol.artifacts["timeline-event"].template, null, `${label} timeline-event template must be null`);
         assert.equal(pol.artifacts["review-round"].template, null, `${label} review-round template must be null`);
         assert.equal(pol.artifacts["task-slice"].template, null, `${label} task-slice template must be null`);
       }
     });
+  });
+
+  await test("add-decision validates status, cascades supersedes on freeze, stays idempotent, and preserves trailing single quotes in JS and Python", () => {
+    for (const [client, doc, validate] of [
+      ["js", (args) => capture(() => runChangeDoc(args)), (args) => capture(() => runChangeValidate(args))],
+      ["py", (args) => runPythonChangeDoc(args), (args) => runPythonChangeValidate(args)]
+    ]) {
+      withTempRepo((repo) => {
+        const changeId = `decision-flow-${client}`;
+        assert.equal(doc(["--state-root", repo, "init", changeId, "--json"]).status, 0);
+
+        // Remove decisions/ to verify failed add-decision does not create decisions/README.md in Phase 1.
+        const decisionsDir = path.join(repo, ".changes", changeId, "decisions");
+        fs.rmSync(decisionsDir, { recursive: true, force: true });
+
+        for (const badArgs of [
+          ["add-decision", changeId, "--slug", "bad-status", "--status", "verified"],
+          ["add-decision", changeId, "--slug", "bad-status", "--status", "bogus"],
+          ["add-decision", changeId, "--slug", "empty-sup", "--supersedes="],
+          ["add-decision", changeId, "--slug", "empty-sup-space", "--supersedes", ""],
+          ["add-decision", changeId, "--slug", "bad-sup", "--supersedes", "BAD-1"],
+          ["add-decision", changeId, "--slug", "dup-sup", "--supersedes", "DR-001,DR-001"],
+          ["add-decision", changeId, "--slug", "missing-sup", "--supersedes", "DR-001"],
+          ["add-decision", changeId, "--slug", "bad-desc", "--description", "a | b"],
+          ["add-decision", changeId, "--slug", "bad-quote", "--description", 'say "hi"']
+        ]) {
+          const rejected = doc(["--state-root", repo, ...badArgs]);
+          assert.equal(rejected.status, 2, `${client} should fail closed for ${badArgs.join(" ")}: ${rejected.stdout}${rejected.stderr}`);
+        }
+        assert.equal(fs.existsSync(decisionsDir), false, `${client} Phase 1 failure must not create decisions/`);
+
+        // Create DR-001 frozen with trailing single quotes inside description (parseScalar parity regression).
+        const dr1 = doc([
+          "--state-root", repo, "add-decision", changeId,
+          "--slug", "initial-scope",
+          "--status", "frozen",
+          "--description", "Avoid 'scrt/'",
+          "--json"
+        ]);
+        assert.equal(dr1.status, 0, `${client} dr1 failed: ${dr1.stdout}${dr1.stderr}`);
+        const dr1Json = JSON.parse(dr1.stdout);
+        assert.equal(dr1Json.id, "DR-001");
+        assert.equal(dr1Json.path, "decisions/DR-001-initial-scope.md");
+        assert.equal(dr1Json.status, "frozen");
+        assert.equal(dr1Json.description, "Avoid 'scrt/'");
+        assert.equal(dr1Json.supersedes, undefined);
+        assert.equal(dr1Json.index_updated, true);
+        assert.deepEqual(dr1Json.superseded_targets, []);
+
+        // Both JS and Python validators must agree on trailing single-quoted description.
+        for (const [vName, runVal] of [
+          ["js", (args) => capture(() => runChangeValidate(args))],
+          ["py", (args) => runPythonChangeValidate(args)]
+        ]) {
+          const val = runVal(["--state-root", repo, "--change", changeId]);
+          assert.equal(val.status, 0, `${client}/${vName} validate failed: ${val.stdout}${val.stderr}`);
+          assert.match(val.stdout, /errors=0/);
+        }
+
+        // Draft DR-002 superseding DR-001 must NOT prematurely demote frozen DR-001.
+        const dr2 = doc([
+          "--state-root", repo, "add-decision", changeId,
+          "--slug", "draft-pivot",
+          "--status", "draft",
+          "--supersedes", "DR-001",
+          "--description", "Draft replacement for DR-001.",
+          "--json"
+        ]);
+        assert.equal(dr2.status, 0, `${client} dr2 failed: ${dr2.stdout}${dr2.stderr}`);
+        const dr2Json = JSON.parse(dr2.stdout);
+        assert.equal(dr2Json.id, "DR-002");
+        assert.equal(dr2Json.status, "draft");
+        assert.deepEqual(dr2Json.supersedes, ["DR-001"]);
+        assert.deepEqual(dr2Json.superseded_targets, []);
+        assert.match(
+          fs.readFileSync(path.join(decisionsDir, "DR-001-initial-scope.md"), "utf8"),
+          /^status: frozen$/m
+        );
+        const valAfterDraft = validate(["--state-root", repo, "--change", changeId]);
+        assert.equal(valAfterDraft.status, 0, `${client} draft supersedes validate: ${valAfterDraft.stdout}${valAfterDraft.stderr}`);
+
+        // Frozen DR-003 superseding DR-001 atomically demotes DR-001 and updates decisions/README.md.
+        const dr3 = doc([
+          "--state-root", repo, "add-decision", changeId,
+          "--slug", "confirmed-pivot",
+          "--status", "frozen",
+          "--supersedes", "DR-001",
+          "--description", "Keep 'scrt/' templates untouched.",
+          "--json"
+        ]);
+        assert.equal(dr3.status, 0, `${client} dr3 failed: ${dr3.stdout}${dr3.stderr}`);
+        const dr3Json = JSON.parse(dr3.stdout);
+        assert.equal(dr3Json.id, "DR-003");
+        assert.equal(dr3Json.status, "frozen");
+        assert.deepEqual(dr3Json.supersedes, ["DR-001"]);
+        assert.deepEqual(dr3Json.superseded_targets, [
+          {
+            id: "DR-001",
+            path: "decisions/DR-001-initial-scope.md",
+            previous_status: "frozen",
+            status: "superseded",
+            changed: true
+          }
+        ]);
+        assert.match(
+          fs.readFileSync(path.join(decisionsDir, "DR-001-initial-scope.md"), "utf8"),
+          /^status: superseded$/m
+        );
+        const drIndex = fs.readFileSync(path.join(decisionsDir, "README.md"), "utf8");
+        assert.match(drIndex, /\| `DR-001-initial-scope\.md` \| decision-record \| superseded \| 001 \| Avoid 'scrt\/' \|/);
+        assert.match(drIndex, /\| `DR-003-confirmed-pivot\.md` \| decision-record \| frozen \| 003 \| Keep 'scrt\/' templates untouched\. \|/);
+
+        // Frozen DR-004 superseding already-superseded DR-001 is idempotent (changed: false).
+        const dr4 = doc([
+          "--state-root", repo, "add-decision", changeId,
+          "--slug", "second-ref",
+          "--status", "frozen",
+          "--supersedes", "DR-001",
+          "--json"
+        ]);
+        assert.equal(dr4.status, 0, `${client} dr4 failed: ${dr4.stdout}${dr4.stderr}`);
+        const dr4Json = JSON.parse(dr4.stdout);
+        assert.deepEqual(dr4Json.superseded_targets, [
+          {
+            id: "DR-001",
+            path: "decisions/DR-001-initial-scope.md",
+            previous_status: "superseded",
+            status: "superseded",
+            changed: false
+          }
+        ]);
+
+        // locate --artifact decision-record --status frozen --json exposes supersedes and excludes superseded/draft.
+        const located = doc([
+          "--state-root", repo, "locate", changeId,
+          "--artifact", "decision-record",
+          "--status", "frozen",
+          "--json"
+        ]);
+        assert.equal(located.status, 0, `${client} locate failed: ${located.stdout}${located.stderr}`);
+        const matches = JSON.parse(located.stdout).matches;
+        assert.deepEqual(
+          matches.map((item) => item.path),
+          ["decisions/DR-003-confirmed-pivot.md", "decisions/DR-004-second-ref.md"]
+        );
+        assert.deepEqual(matches[0].supersedes, ["DR-001"]);
+        assert.equal(matches[0].description, "Keep 'scrt/' templates untouched.");
+
+        // Non-superseding artifacts omit the supersedes key in index/locate.
+        const allIndex = JSON.parse(doc(["--state-root", repo, "index", changeId, "--json"]).stdout);
+        const dr1Indexed = allIndex.artifacts.find((item) => item.path === "decisions/DR-001-initial-scope.md");
+        assert.equal(dr1Indexed.description, "Avoid 'scrt/'");
+        assert.equal(Object.hasOwn(dr1Indexed, "supersedes"), false);
+
+        const finalVal = validate(["--state-root", repo, "--change", changeId]);
+        assert.equal(finalVal.status, 0, `${client} final validate failed: ${finalVal.stdout}${finalVal.stderr}`);
+        assert.match(finalVal.stdout, /errors=0/);
+      });
+    }
+  });
+
+  await test("set-status transitions artifacts atomically, cascades supersedes, heals Child Index drift, and fails closed in JS and Python", () => {
+    for (const [client, doc, validate] of [
+      ["js", (args) => capture(() => runChangeDoc(args)), (args) => capture(() => runChangeValidate(args))],
+      ["py", (args) => runPythonChangeDoc(args), (args) => runPythonChangeValidate(args)]
+    ]) {
+      withTempRepo((repo) => {
+        const changeId = `set-status-${client}`;
+        assert.equal(doc(["--state-root", repo, "init", changeId, "--json"]).status, 0);
+        const changeRoot = path.join(repo, ".changes", changeId);
+
+        // Top-level artifact preserves unknown frontmatter keys and exact body.
+        const proposalPath = path.join(changeRoot, "proposal.md");
+        const originalProposal = fs.readFileSync(proposalPath, "utf8");
+        const withCustomKey = originalProposal.replace(/^---\n/, "---\ncustom_note: keep-me\n");
+        fs.writeFileSync(proposalPath, withCustomKey);
+        const bodyBefore = withCustomKey.split(/^---$/m).slice(2).join("---");
+
+        const topRes = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "proposal.md",
+          "--status", "reviewed",
+          "--description", "Reviewed proposal.",
+          "--json"
+        ]);
+        assert.equal(topRes.status, 0, `${client} proposal set-status: ${topRes.stdout}${topRes.stderr}`);
+        const topJson = JSON.parse(topRes.stdout);
+        assert.equal(topJson.previous_status, "draft");
+        assert.equal(topJson.status, "reviewed");
+        assert.equal(topJson.changed, true);
+        assert.equal(topJson.index_updated, false);
+        assert.deepEqual(topJson.superseded_targets, []);
+        const updatedProposal = fs.readFileSync(proposalPath, "utf8");
+        assert.match(updatedProposal, /^custom_note: keep-me$/m);
+        assert.match(updatedProposal, /^status: reviewed$/m);
+        assert.match(updatedProposal, /^description: "Reviewed proposal\."$/m);
+        assert.equal(updatedProposal.split(/^---$/m).slice(2).join("---"), bodyBefore);
+
+        // Managed review child artifact syncs reviews/README.md and preserves order key.
+        assert.equal(
+          doc(["--state-root", repo, "add-review", changeId, "--target", "design", "--round", "1"]).status,
+          0
+        );
+        const revRes = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "reviews/design-r01.md",
+          "--status", "frozen",
+          "--json"
+        ]);
+        assert.equal(revRes.status, 0, `${client} review set-status: ${revRes.stdout}${revRes.stderr}`);
+        assert.equal(JSON.parse(revRes.stdout).index_updated, true);
+        assert.match(
+          fs.readFileSync(path.join(changeRoot, "reviews", "README.md"), "utf8"),
+          /\| `design-r01\.md` \| review-round \| frozen \| r01 \| design review round 1 \|/
+        );
+
+        // DR-001 frozen, DR-002 draft with supersedes [DR-001], then set-status DR-002 -> frozen cascades DR-001 -> superseded.
+        assert.equal(
+          doc(["--state-root", repo, "add-decision", changeId, "--slug", "old-choice", "--status", "frozen", "--description", "Old choice."]).status,
+          0
+        );
+        assert.equal(
+          doc(["--state-root", repo, "add-decision", changeId, "--slug", "new-choice", "--status", "draft", "--supersedes", "DR-001", "--description", "New choice."]).status,
+          0
+        );
+        const freezeDr2 = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-002-new-choice.md",
+          "--status", "frozen",
+          "--json"
+        ]);
+        assert.equal(freezeDr2.status, 0, `${client} freeze DR-002: ${freezeDr2.stdout}${freezeDr2.stderr}`);
+        const freezeJson = JSON.parse(freezeDr2.stdout);
+        assert.equal(freezeJson.previous_status, "draft");
+        assert.equal(freezeJson.status, "frozen");
+        assert.deepEqual(freezeJson.supersedes, ["DR-001"]);
+        assert.equal(freezeJson.changed, true);
+        assert.equal(freezeJson.index_updated, true);
+        assert.deepEqual(freezeJson.superseded_targets, [
+          {
+            id: "DR-001",
+            path: "decisions/DR-001-old-choice.md",
+            previous_status: "frozen",
+            status: "superseded",
+            changed: true
+          }
+        ]);
+
+        // Idempotent second call performs no writes.
+        const idem = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-002-new-choice.md",
+          "--status", "frozen",
+          "--json"
+        ]);
+        assert.equal(idem.status, 0, `${client} idem: ${idem.stdout}${idem.stderr}`);
+        const idemJson = JSON.parse(idem.stdout);
+        assert.equal(idemJson.changed, false);
+        assert.equal(idemJson.index_updated, false);
+        assert.equal(idemJson.superseded_targets[0].changed, false);
+
+        const idemText = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-002-new-choice.md",
+          "--status", "frozen"
+        ]);
+        assert.equal(idemText.status, 0);
+        assert.match(idemText.stdout, /\tunchanged\n$/);
+
+        // Drift self-heal: manually corrupt decisions/README.md row status, then set-status repairs it.
+        const drReadmePath = path.join(changeRoot, "decisions", "README.md");
+        fs.writeFileSync(
+          drReadmePath,
+          fs.readFileSync(drReadmePath, "utf8").replace("| `DR-001-old-choice.md` | decision-record | superseded |", "| `DR-001-old-choice.md` | decision-record | frozen |")
+        );
+        const healed = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-001-old-choice.md",
+          "--status", "superseded",
+          "--json"
+        ]);
+        assert.equal(healed.status, 0, `${client} heal: ${healed.stdout}${healed.stderr}`);
+        const healedJson = JSON.parse(healed.stdout);
+        assert.equal(healedJson.changed, true);
+        assert.equal(healedJson.index_updated, true);
+        assert.equal(validate(["--state-root", repo, "--change", changeId]).status, 0);
+
+        // Fail-closed input validation (exit 2), including M1 reverse-revive block while frozen DR-002 supersedes DR-001.
+        for (const badArgs of [
+          ["set-status", changeId, "--path", "proposal.md", "--status", "verified"],
+          ["set-status", changeId, "--path", "proposal.md", "--status", "frozen", "--supersedes", "DR-001"],
+          ["set-status", changeId, "--path", "decisions/DR-002-new-choice.md", "--status", "frozen", "--supersedes="],
+          ["set-status", changeId, "--path", "decisions/DR-002-new-choice.md", "--status", "frozen", "--supersedes", ""],
+          ["set-status", changeId, "--path", "decisions/DR-001-old-choice.md", "--status", "frozen"],
+          ["set-status", changeId, "--path", "decisions/DR-001-old-choice.md", "--status", "draft"],
+          ["set-status", changeId, "--path", "decisions/DR-001-old-choice.md", "--status", "reviewed"],
+          ["set-status", changeId, "--path", "decisions/DR-001-old-choice.md", "--status", "draft", "--supersedes", "DR-002"],
+          ["set-status", changeId, "--path", "../outside.md", "--status", "frozen"],
+          ["set-status", changeId, "--path", "/etc/passwd", "--status", "frozen"],
+          ["set-status", changeId, "--path", "decisions/DR-999-missing.md", "--status", "frozen"]
+        ]) {
+          const res = doc(["--state-root", repo, ...badArgs]);
+          assert.equal(res.status, 2, `${client} expected exit 2 for ${badArgs.join(" ")}: ${res.stdout}${res.stderr}`);
+        }
+        // Verify M1 error message names the active frozen superseder and leaves DR-001 superseded.
+        const reviveAttempt = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-001-old-choice.md",
+          "--status", "frozen"
+        ]);
+        assert.equal(reviveAttempt.status, 2);
+        assert.match(reviveAttempt.stderr, /active frozen decision DR-002 .* supersedes DR-001/);
+        assert.equal(validate(["--state-root", repo, "--change", changeId]).status, 0);
+
+        // Once DR-002 is demoted to superseded, DR-001 can transition again cleanly.
+        assert.equal(
+          doc(["--state-root", repo, "set-status", changeId, "--path", "decisions/DR-002-new-choice.md", "--status", "superseded"]).status,
+          0
+        );
+        assert.equal(
+          doc(["--state-root", repo, "set-status", changeId, "--path", "decisions/DR-001-old-choice.md", "--status", "frozen"]).status,
+          0
+        );
+        assert.equal(validate(["--state-root", repo, "--change", changeId]).status, 0);
+
+        // M3: Existing frontmatter description containing '|' must fail closed (exit 1) without corrupting Child Index.
+        const dr1Path = path.join(changeRoot, "decisions", "DR-001-old-choice.md");
+        const dr1BeforePipe = fs.readFileSync(dr1Path, "utf8");
+        const drIndexBeforePipe = fs.readFileSync(drReadmePath, "utf8");
+        fs.writeFileSync(dr1Path, dr1BeforePipe.replace('description: "Old choice."', 'description: "A | B"'));
+        const pipeDirect = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-001-old-choice.md",
+          "--status", "reviewed"
+        ]);
+        assert.equal(pipeDirect.status, 1, `${client} pipe in existing description must fail with exit 1: ${pipeDirect.stdout}${pipeDirect.stderr}`);
+        assert.match(pipeDirect.stderr, /Child Index description must be one line and must not contain '\|'/);
+        assert.equal(fs.readFileSync(drReadmePath, "utf8"), drIndexBeforePipe, `${client} must not corrupt Child Index on pipe description`);
+
+        const pipeCascade = doc([
+          "--state-root", repo, "add-decision", changeId,
+          "--slug", "cascade-pipe-check",
+          "--status", "frozen",
+          "--supersedes", "DR-001"
+        ]);
+        assert.equal(pipeCascade.status, 1, `${client} cascade over pipe description must fail with exit 1: ${pipeCascade.stdout}${pipeCascade.stderr}`);
+        assert.equal(fs.readFileSync(drReadmePath, "utf8"), drIndexBeforePipe, `${client} cascade failure must leave Child Index untouched`);
+
+        // Passing a valid --description overrides and heals the pipe description cleanly.
+        const pipeFixed = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-001-old-choice.md",
+          "--status", "reviewed",
+          "--description", "A and B."
+        ]);
+        assert.equal(pipeFixed.status, 0, `${client} explicit --description should repair pipe description: ${pipeFixed.stdout}${pipeFixed.stderr}`);
+        assert.equal(validate(["--state-root", repo, "--change", changeId]).status, 0);
+
+        // Fail-closed when Child Index row is missing (must NOT silently append via upsert).
+        const drReadmeOriginal = fs.readFileSync(drReadmePath, "utf8");
+        const dr2Path = path.join(changeRoot, "decisions", "DR-002-new-choice.md");
+        const dr2Original = fs.readFileSync(dr2Path, "utf8");
+        fs.writeFileSync(
+          drReadmePath,
+          drReadmeOriginal
+            .split("\n")
+            .filter((line) => !line.includes("DR-002-new-choice.md"))
+            .join("\n")
+        );
+        const missingRowRes = doc([
+          "--state-root", repo, "set-status", changeId,
+          "--path", "decisions/DR-002-new-choice.md",
+          "--status", "superseded"
+        ]);
+        assert.equal(missingRowRes.status, 1, `${client} missing Child Index row must return 1: ${missingRowRes.stdout}${missingRowRes.stderr}`);
+        assert.match(missingRowRes.stderr, /missing Child Index entry for DR-002-new-choice\.md/);
+        assert.equal(fs.readFileSync(dr2Path, "utf8"), dr2Original, `${client} must not mutate DR when Child Index row is missing`);
+      });
+    }
+  });
+
+  await test("validators enforce decision rules D1-D4 identically in JS and Python with full backward compatibility", () => {
+    const validators = [
+      ["js", (args) => capture(() => runChangeValidate(args))],
+      ["py", (args) => runPythonChangeValidate(args)]
+    ];
+
+    // D1: duplicate DR-<nnn>
+    withTempRepo((repo) => {
+      const changeId = "val-d1";
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "init", changeId, "--json"])).status, 0);
+      const decisionsDir = path.join(repo, ".changes", changeId, "decisions");
+      fs.writeFileSync(
+        path.join(decisionsDir, "DR-001-first.md"),
+        "---\nartifact: decision-record\nstatus: frozen\ntags: [decision]\ndescription: \"First.\"\n---\n# DR: first\n"
+      );
+      fs.writeFileSync(
+        path.join(decisionsDir, "DR-001-second.md"),
+        "---\nartifact: decision-record\nstatus: draft\ntags: [decision]\ndescription: \"Second.\"\n---\n# DR: second\n"
+      );
+      fs.writeFileSync(
+        path.join(decisionsDir, "README.md"),
+        fs.readFileSync(path.join(decisionsDir, "README.md"), "utf8") +
+          "| `DR-001-first.md` | decision-record | frozen | 001 | First. |\n" +
+          "| `DR-001-second.md` | decision-record | draft | 001 | Second. |\n"
+      );
+      for (const [name, runVal] of validators) {
+        const res = runVal(["--state-root", repo, "--change", changeId]);
+        assert.equal(res.status, 1, `${name} D1 should fail: ${res.stdout}`);
+        assert.match(res.stdout, /duplicate decision id DR-001; already used by DR-001-first\.md/);
+      }
+    });
+
+    // D2: scalar supersedes, invalid id, duplicate id, self-supersede, missing target
+    withTempRepo((repo) => {
+      const changeId = "val-d2";
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "init", changeId, "--json"])).status, 0);
+      const decisionsDir = path.join(repo, ".changes", changeId, "decisions");
+      const files = [
+        ["DR-001-scalar.md", "001", "draft", "supersedes: DR-002"],
+        ["DR-002-bad-entries.md", "002", "draft", "supersedes: [BAD-1, DR-002, DR-099, DR-099]"]
+      ];
+      let rows = "";
+      for (const [fn, order, status, extra] of files) {
+        fs.writeFileSync(
+          path.join(decisionsDir, fn),
+          `---\nartifact: decision-record\nstatus: ${status}\ntags: [decision]\ndescription: "Test."\n${extra}\n---\n# DR\n`
+        );
+        rows += `| \`${fn}\` | decision-record | ${status} | ${order} | Test. |\n`;
+      }
+      fs.writeFileSync(path.join(decisionsDir, "README.md"), fs.readFileSync(path.join(decisionsDir, "README.md"), "utf8") + rows);
+      for (const [name, runVal] of validators) {
+        const res = runVal(["--state-root", repo, "--change", changeId]);
+        assert.equal(res.status, 1, `${name} D2 should fail: ${res.stdout}`);
+        assert.match(res.stdout, /front matter supersedes must be a list of DR IDs/);
+        assert.match(res.stdout, /invalid supersedes id BAD-1; expected DR-<nnn>/);
+        assert.match(res.stdout, /decision record must not supersede itself \(DR-002\)/);
+        assert.match(res.stdout, /supersedes target not found: DR-099/);
+        assert.match(res.stdout, /duplicate supersedes id DR-099/);
+      }
+    });
+
+    // D3: 2-node and 3-node supersedes cycles
+    withTempRepo((repo) => {
+      const changeId = "val-d3";
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "init", changeId, "--json"])).status, 0);
+      const decisionsDir = path.join(repo, ".changes", changeId, "decisions");
+      const files = [
+        ["DR-001-a.md", "001", "draft", "supersedes: [DR-002]"],
+        ["DR-002-b.md", "002", "draft", "supersedes: [DR-003]"],
+        ["DR-003-c.md", "003", "draft", "supersedes: [DR-001]"]
+      ];
+      let rows = "";
+      for (const [fn, order, status, extra] of files) {
+        fs.writeFileSync(
+          path.join(decisionsDir, fn),
+          `---\nartifact: decision-record\nstatus: ${status}\ntags: [decision]\ndescription: "Cycle."\n${extra}\n---\n# DR\n`
+        );
+        rows += `| \`${fn}\` | decision-record | ${status} | ${order} | Cycle. |\n`;
+      }
+      fs.writeFileSync(path.join(decisionsDir, "README.md"), fs.readFileSync(path.join(decisionsDir, "README.md"), "utf8") + rows);
+      for (const [name, runVal] of validators) {
+        const res = runVal(["--state-root", repo, "--change", changeId]);
+        assert.equal(res.status, 1, `${name} D3 should fail: ${res.stdout}`);
+        assert.match(res.stdout, /decision supersedes cycle: DR-001 -> DR-002 -> DR-003 -> DR-001/);
+      }
+    });
+
+    // D4: frozen DR superseding non-superseded target fails; standalone superseded and draft->frozen pass.
+    withTempRepo((repo) => {
+      const changeId = "val-d4";
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "init", changeId, "--json"])).status, 0);
+      const decisionsDir = path.join(repo, ".changes", changeId, "decisions");
+      const files = [
+        ["DR-001-stale.md", "001", "frozen", ""],
+        ["DR-002-active.md", "002", "frozen", "supersedes: [DR-001]"],
+        ["DR-003-standalone.md", "003", "superseded", ""]
+      ];
+      let rows = "";
+      for (const [fn, order, status, extra] of files) {
+        fs.writeFileSync(
+          path.join(decisionsDir, fn),
+          `---\nartifact: decision-record\nstatus: ${status}\ntags: [decision]\ndescription: "Check."\n${extra ? `${extra}\n` : ""}---\n# DR\n`
+        );
+        rows += `| \`${fn}\` | decision-record | ${status} | ${order} | Check. |\n`;
+      }
+      fs.writeFileSync(path.join(decisionsDir, "README.md"), fs.readFileSync(path.join(decisionsDir, "README.md"), "utf8") + rows);
+      for (const [name, runVal] of validators) {
+        const res = runVal(["--state-root", repo, "--change", changeId]);
+        assert.equal(res.status, 1, `${name} D4 should fail: ${res.stdout}`);
+        assert.match(res.stdout, /frozen decision DR-002 supersedes DR-001, but DR-001 is frozen \(expected superseded\)/);
+      }
+
+      // Transition DR-001 to superseded via set-status -> D4 now passes with standalone DR-003 superseded too.
+      assert.equal(
+        capture(() =>
+          runChangeDoc(["--state-root", repo, "set-status", changeId, "--path", "decisions/DR-001-stale.md", "--status", "superseded"])
+        ).status,
+        0
+      );
+      for (const [name, runVal] of validators) {
+        const res = runVal(["--state-root", repo, "--change", changeId]);
+        assert.equal(res.status, 0, `${name} D4 fixed should pass: ${res.stdout}`);
+        assert.match(res.stdout, /errors=0/);
+      }
+    });
+
+    // M2: 44-node acyclic diamond DAG stays O(V+E) in both JS and Python validators & CLI.
+    withTempRepo((repo) => {
+      const changeId = "val-diamond-dag";
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "init", changeId, "--json"])).status, 0);
+      const decisionsDir = path.join(repo, ".changes", changeId, "decisions");
+      let rows = "";
+      for (let i = 1; i <= 44; i += 1) {
+        const order = String(i).padStart(3, "0");
+        const fn = `DR-${order}-node-${i}.md`;
+        const status = i === 44 ? "frozen" : "superseded";
+        let extra = "";
+        if (i >= 3) {
+          const prevPairBase = i % 2 === 1 ? i - 2 : i - 3;
+          const p1 = `DR-${String(prevPairBase).padStart(3, "0")}`;
+          const p2 = `DR-${String(prevPairBase + 1).padStart(3, "0")}`;
+          extra = `supersedes: [${p1}, ${p2}]\n`;
+        }
+        fs.writeFileSync(
+          path.join(decisionsDir, fn),
+          `---\nartifact: decision-record\nstatus: ${status}\ntags: [decision]\ndescription: "Node ${i}."\n${extra}---\n# DR\n`
+        );
+        rows += `| \`${fn}\` | decision-record | ${status} | ${order} | Node ${i}. |\n`;
+      }
+      fs.writeFileSync(path.join(decisionsDir, "README.md"), fs.readFileSync(path.join(decisionsDir, "README.md"), "utf8") + rows);
+
+      for (const [name, runVal] of validators) {
+        const started = Date.now();
+        const res = runVal(["--state-root", repo, "--change", changeId]);
+        const elapsedMs = Date.now() - started;
+        assert.equal(res.status, 0, `${name} diamond DAG failed: ${res.stdout}${res.stderr}`);
+        assert.match(res.stdout, /errors=0/);
+        assert.ok(elapsedMs < 1500, `${name} diamond DAG took too long (${elapsedMs}ms)`);
+      }
+
+      for (const [client, doc] of [
+        ["js", (args) => capture(() => runChangeDoc(args))],
+        ["py", (args) => runPythonChangeDoc(args)]
+      ]) {
+        const started = Date.now();
+        const add = doc([
+          "--state-root", repo, "add-decision", changeId,
+          "--slug", `cap-${client}`,
+          "--status", "draft",
+          "--supersedes", "DR-044"
+        ]);
+        const elapsedMs = Date.now() - started;
+        assert.equal(add.status, 0, `${client} add-decision on diamond DAG failed: ${add.stdout}${add.stderr}`);
+        assert.ok(elapsedMs < 1500, `${client} add-decision on diamond DAG took too long (${elapsedMs}ms)`);
+      }
+    });
+  });
+
+  await test("set-status rejects linked-worktree state root and multi-file write rollback restores prior files and removes new files in JS and Python", () => {
+    withGitWorktrees(({ main, linked }) => {
+      writeStructuredProposal(main, "wt-check");
+      for (const [client, doc] of [
+        ["js", (args) => capture(() => runChangeDoc(args))],
+        ["py", (args) => runPythonChangeDoc(args)]
+      ]) {
+        const res = doc(["--state-root", linked, "set-status", "wt-check", "--path", "proposal.md", "--status", "reviewed"]);
+        assert.equal(res.status, 2, `${client} must reject linked worktree state-root: ${res.stdout}${res.stderr}`);
+        assert.match(res.stderr, /linked worktree/);
+      }
+    });
+
+    if (process.getuid?.() !== 0) {
+      for (const [client, doc] of [
+        ["js", (args) => capture(() => runChangeDoc(args))],
+        ["py", (args) => runPythonChangeDoc(args)]
+      ]) {
+        withTempRepo((repo) => {
+          const changeId = `atomic-cleanup-${client}`;
+          assert.equal(doc(["--state-root", repo, "init", changeId, "--json"]).status, 0);
+          assert.equal(doc(["--state-root", repo, "add-decision", changeId, "--slug", "base", "--status", "frozen"]).status, 0);
+          const decisionsDir = path.join(repo, ".changes", changeId, "decisions");
+          fs.chmodSync(decisionsDir, 0o555);
+          try {
+            const res = doc([
+              "--state-root", repo, "set-status", changeId,
+              "--path", "decisions/DR-001-base.md",
+              "--status", "superseded"
+            ]);
+            assert.equal(res.status, 1, `${client} write failure must exit 1: ${res.stdout}${res.stderr}`);
+            const leftovers = fs.readdirSync(decisionsDir).filter((name) => name.includes(".tmp-"));
+            assert.deepEqual(leftovers, [], `${client} left temp files after writeAtomic failure`);
+          } finally {
+            fs.chmodSync(decisionsDir, 0o755);
+          }
+        });
+      }
+
+      // N3: Partial multi-file write failure (file 1 mutated + file 2 created + file 3 fails) rolls back file 1 and unlinks file 2.
+      withTempRepo((repo) => {
+        const dirA = path.join(repo, "writable");
+        const dirB = path.join(repo, "readonly");
+        fs.mkdirSync(dirA, { recursive: true });
+        fs.mkdirSync(dirB, { recursive: true });
+        const existingFile = path.join(dirA, "existing.md");
+        const newFile = path.join(dirA, "created.md");
+        const blockedFile = path.join(dirB, "blocked.md");
+        fs.writeFileSync(existingFile, "original-content\n");
+        fs.chmodSync(dirB, 0o555);
+        try {
+          // JS rollback
+          assert.throws(() => {
+            writeFilesAtomicallyWithRollback([
+              { filePath: existingFile, content: "mutated-content\n" },
+              { filePath: newFile, content: "brand-new\n" },
+              { filePath: blockedFile, content: "should-fail\n" }
+            ]);
+          });
+          assert.equal(fs.readFileSync(existingFile, "utf8"), "original-content\n", "JS rollback must restore existing file");
+          assert.equal(fs.existsSync(newFile), false, "JS rollback must unlink newly created file");
+          assert.deepEqual(fs.readdirSync(dirA).filter((n) => n.includes(".tmp-")), []);
+
+          // Python rollback
+          const pyRollback = spawnSync(
+            "python3",
+            [
+              "-c",
+              [
+                "import sys; from pathlib import Path;",
+                `sys.path.insert(0, ${JSON.stringify(path.join(packageRoot, "lib", "change"))});`,
+                "import harness_change_doc as d;",
+                "try:",
+                `  d.write_files_atomically_with_rollback([(Path(${JSON.stringify(existingFile)}), 'mutated-py\\n'), (Path(${JSON.stringify(newFile)}), 'brand-new-py\\n'), (Path(${JSON.stringify(blockedFile)}), 'should-fail\\n')])`,
+                "  sys.exit(99)",
+                "except OSError:",
+                "  sys.exit(0)"
+              ].join("\n")
+            ],
+            { cwd: packageRoot, encoding: "utf8", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } }
+          );
+          assert.equal(pyRollback.status, 0, `Python rollback script failed: ${pyRollback.stdout}${pyRollback.stderr}`);
+          assert.equal(fs.readFileSync(existingFile, "utf8"), "original-content\n", "Python rollback must restore existing file");
+          assert.equal(fs.existsSync(newFile), false, "Python rollback must unlink newly created file");
+          assert.deepEqual(fs.readdirSync(dirA).filter((n) => n.includes(".tmp-")), []);
+        } finally {
+          fs.chmodSync(dirB, 0o755);
+        }
+      });
+    }
   });
 }
 

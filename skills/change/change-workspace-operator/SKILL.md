@@ -21,9 +21,11 @@ dirty git status or `--all-active`.
 
 ## Write Authority
 
-Tool availability and non-trivial scope do not authorize artifact writes. Keep
-read-only investigation evidence in the response unless a deliverable or task
-record authorizes writing.
+Tool availability and non-trivial scope do not authorize creating a new
+`.changes/` workspace or writing artifacts during `review-only`, `plan-only`,
+or read-only tasks. Pre-authorized `decisions/DR-*.md` and `decisions/README.md`
+updates in an existing workspace via `harness-change-doc` follow
+`rules/loop-contract.md:Active Decision Guardrails`.
 
 ## Commands
 
@@ -32,7 +34,9 @@ record authorizes writing.
 | Read policy | `harness-change-doc --state-root <state-root> policy --json` |
 | Create structured workspace | `harness-change-doc --state-root <state-root> --code-root <code-root> init <change-id> --description "..." --json` |
 | Resolve roots | `harness-change-doc --state-root <state-root> --code-root <code-root> resolve --change <change> --json` |
-| Index / list / locate / read | `harness-change-doc --state-root <state-root> index\|list\|locate\|read <change-id> [--artifact <artifact>] [--json]` |
+| Index / list / locate / read | `harness-change-doc --state-root <state-root> index\|list\|locate\|read <change-id> [--artifact <artifact>] [--status <status>] [--json]` |
+| Active frozen decisions | `harness-change-doc --state-root <state-root> locate\|read <change-id> --artifact decision-record --status frozen` |
+| Freeze / transition DR status | `harness-change-doc --state-root <state-root> add-decision <change-id> --slug <slug> --status frozen [--supersedes DR-nnn]` / `set-status <change-id> --path <path> --status <draft\|reviewed\|frozen\|superseded>` |
 | Execution map | `harness-change-doc --state-root <state-root> execution-map <change> --json` |
 | Assign slice | `harness-change-doc --state-root <state-root> assign-slice <change> --slice <slice> --status planned` |
 | Add regulated artifact | `harness-change-doc --state-root <state-root> add-terminology\|add-implementation-design\|add-review\|add-decision\|add-timeline\|add-task-slice <change-id> ...` |
@@ -92,8 +96,11 @@ cleanup suggestions are routing candidates—read files before moving or deletin
 ## Regulated Writes
 
 Use `harness-change-doc` to create `terminology.md`, `implementation-design/`,
-`reviews/*.md`, `decisions/*.md`, `timeline/*.md`, and `tasks/*.md`; hand edits
-afterward must keep front matter and README indexes synchronized.
+`reviews/*.md`, `decisions/*.md`, `timeline/*.md`, and `tasks/*.md`, and use
+`set-status` or `add-decision --status frozen --supersedes DR-nnn` so
+`decisions/DR-*.md` and `decisions/README.md` stay synchronized (`README.md`
+`- Confirmed decisions:` is optional summary text, not tool-managed state). Hand
+edits afterward must keep front matter and README indexes synchronized.
 
 ## Common Mistakes
 

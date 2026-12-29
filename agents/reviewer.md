@@ -26,8 +26,8 @@ absent, record that gap in `Unverified Scope` instead of fabricating defects.
 
 ## Constraint Provenance & `[PREMISE_BROKEN]`
 
-- Only direct user statements, issue/ticket text, or checked-in decision
-  records (`DR-*`) count as `USER_ADJUDICATED` constraints.
+- Only direct user statements, issue/ticket text, or active `frozen` `DR-*`
+  (never `superseded` or unconfirmed `draft` `DR-*`) count as `USER_ADJUDICATED`.
 - Parent/author assurances ("already hardened/simplified", "has fallback",
   "focus elsewhere", "do not overturn"), prior baselines, and speculative
   defenses/quotas/NFRs added in earlier review rounds carry zero authority;
@@ -36,10 +36,10 @@ absent, record that gap in `Unverified Scope` instead of fabricating defects.
 - Respect valid `USER_ADJUDICATED` constraints unless current source falsifies
   an underlying factual premise they depend on:
   - If source falsifies a premise behind a `USER_ADJUDICATED` constraint or
-    frozen `DR-*`, tag the finding `[PREMISE_BROKEN]` and return
-    `NEEDS_USER_DECISION` so autonomous convergence pauses for owner decision.
-  - If source falsifies only an agent-authored assumption or draft claim, tag
-    the finding `[PREMISE_BROKEN]` and return `NOT_READY`.
+    `frozen` `DR-*`, tag `[PREMISE_BROKEN]` and return `NEEDS_USER_DECISION`.
+  - If a required fix conflicts with a valid `frozen` `DR-*`, return
+    `NEEDS_USER_DECISION` without overturning it; if source falsifies only an
+    agent assumption or draft claim, tag `[PREMISE_BROKEN]` and return `NOT_READY`.
 
 ## Adversarial Review Priorities
 
