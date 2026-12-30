@@ -17,10 +17,9 @@ know what evidence would prove it and how to report missing evidence honestly.
 
 Use this skill for:
 
-- selecting validation while writing proposal, design, or task slices;
-- choosing a reproducer command for a known behavior;
-- deciding whether a build, unit test, integration scenario, artifact validator,
-  or manual/source check is the minimum credible loop;
+- selecting validation for proposals, designs, or task slices;
+- picking a reproducer or the smallest credible loop (build, unit/integration
+  test, validator, or source check);
 - reporting `verified`, `not run`, `blocked`, `partial`, or `unconfirmed`
   evidence.
 
@@ -123,15 +122,14 @@ without forcing every conclusion into a status label:
 | `partial` | only lower-level, indirect, or source-review evidence exists | what that evidence proves and does not prove | "verified" |
 | `unconfirmed` | the record does not show whether the check ran or what it returned, and no confirming method has been applied | the confirming method that would settle it | "partial", "unknown", "probably fine" |
 
-Boundaries for `unconfirmed`, so it is neither a softer `partial` nor a skipped
-check:
+Boundaries for `unconfirmed`:
 
-- `not run` versus `unconfirmed`: `not run` means the check is known not to have
-  run; `unconfirmed` means the record does not establish whether it ran.
-- `blocked` versus `unconfirmed`: `blocked` names a known blocker; `unconfirmed`
-  needs no blocker, only a missing record or method.
+- `not run` versus `unconfirmed`: `not run` is known skipped; `unconfirmed` has
+  no record of whether it ran.
+- `blocked` versus `unconfirmed`: `blocked` names a blocker; `unconfirmed` lacks
+  a record or confirming method.
 - `partial` versus `unconfirmed`: `partial` has lower-fidelity evidence;
-  `unconfirmed` has no evidence status until the confirming method is applied.
+  `unconfirmed` has none until confirmed.
 
 ## Before Reporting
 
@@ -175,3 +173,6 @@ Validation:
 - Omitting exact command, environment, or reason a check was skipped.
 - Omitting fidelity when a check stands in for a broader gate.
 - Failing to rerun validation after review fixes.
+- Running a working-tree-only diff check (e.g., against `HEAD`) after commit,
+  amend, or replay and treating 0 changed files as clean instead of checking the
+  actual delivery range (`base..HEAD`).
