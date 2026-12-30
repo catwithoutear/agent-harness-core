@@ -668,7 +668,7 @@ export async function run(test) {
       );
       assert.equal(categoryRun.status, 0, categoryRun.stderr);
       const categoryPayload = JSON.parse(categoryRun.stdout);
-      assert.equal(categoryPayload.summary.skills, 26);
+      assert.equal(categoryPayload.summary.skills, 25);
       assert(categoryPayload.records.every((record) => record.source.includes("skills/third-party")));
 
       const metaRun = capture(() =>

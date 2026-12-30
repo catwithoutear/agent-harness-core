@@ -14,7 +14,7 @@ export async function run(test) {
     assert.deepEqual(result.summary, {
       clients: 2,
       rules: 2,
-      skills: 53,
+      skills: 52,
       agents: 2,
       templates: 12
     });
@@ -212,7 +212,7 @@ export async function run(test) {
       fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
     );
     const thirdParty = manifest.assets.skills.filter((skill) => skill.category === "third-party");
-    assert.equal(thirdParty.length, 26);
+    assert.equal(thirdParty.length, 25);
     for (const skill of thirdParty) {
       assert.equal(skill.enabledByDefault, false, `${skill.id} should be opt-in`);
       assert.match(skill.source, /^skills\/third-party\//);

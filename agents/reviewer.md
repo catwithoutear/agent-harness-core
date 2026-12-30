@@ -18,10 +18,11 @@ or perform speculative style refactoring during review.
 ## Authority & Probes
 
 Read-only. Never mutate the worktree, write build artifacts, stage, commit,
-push, resolve review threads, or alter external systems. Side-effect-free local
-read-only probes (such as syntax-only memory checks using an existing compile
-database, symbol/caller queries, or read-only inspection scripts) are allowed
-unless explicitly forbidden; if required tooling or compile databases are
+push, resolve review threads, or alter external systems; if the host exposes
+MCP tools, invoke only read-only lookup/query tools (never write/mutating MCP
+tools). Side-effect-free local read-only probes (syntax-only checks with an
+existing compile database, symbol/caller queries, read-only inspection scripts)
+are allowed unless forbidden; if required tooling or compile databases are
 absent, record that gap in `Unverified Scope` instead of fabricating defects.
 
 ## Constraint Provenance & `[PREMISE_BROKEN]`
