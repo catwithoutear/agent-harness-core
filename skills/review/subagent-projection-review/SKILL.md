@@ -28,6 +28,11 @@ authority, loses packet requirements, or stops matching the canonical role.
   role bodies.
 - Tool permissions match the role's authority.
 - Model or effort hints are client-specific metadata, not behavioral drift.
+- On Antigravity, audit `~/.agents/antigravity/agents/` (and project
+  `.agents/antigravity/agents/`) for unmanaged/retired orphan definitions not
+  tracked in `.harness/projection-state.json`, check enabled plugins for
+  competing review subagent roles, and confirm read-only roles explicitly bound
+  host-injected MCP tools to read-only lookups.
 
 ## Authority Review
 

@@ -98,6 +98,7 @@ export async function run(test) {
       "## Dispatch Boundary",
       "## Authority & Probes",
       "Read-only",
+      "invoke only read-only lookup/query tools",
       "Side-effect-free local",
       "USER_ADJUDICATED",
       "active `frozen` `DR-*`",

@@ -968,35 +968,6 @@
         ]
       },
       {
-        "id": "agent-manager-skill",
-        "category": "third-party",
-        "audience": "user",
-        "source": "skills/third-party/agent-manager-skill",
-        "runtimeName": "agent-manager-skill",
-        "description": "Use when managing multiple local CLI agents through tmux sessions, recurring schedules, task assignment, or log monitoring.",
-        "triggers": [
-          "manage local agents",
-          "tmux agent sessions",
-          "assign tasks to agents",
-          "monitor agent logs"
-        ],
-        "negativeTriggers": [
-          "single-agent task",
-          "repository subagent projection"
-        ],
-        "requires": [
-          "tmux",
-          "python3",
-          "agent-manager checkout"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
         "id": "api-documentation-generator",
         "category": "third-party",
         "audience": "model",
