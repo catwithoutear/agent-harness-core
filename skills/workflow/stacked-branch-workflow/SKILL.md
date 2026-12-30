@@ -19,8 +19,8 @@ lower branch changes.
 | Review or inspect an existing stack's topology/status | Maintenance report | No |
 | Rebase, replay, cascade, merge, or push a stack | Maintenance execution | Only after safety checks |
 
-If the user asks for review, status, or a plan, stop at a report. Do not run
-mutating Git commands unless explicitly authorized.
+For review, status, or planning, stop at a report; never mutate Git refs unless
+explicitly authorized.
 
 ## When Not To Use
 
@@ -41,16 +41,17 @@ mutating Git commands unless explicitly authorized.
 ## Execution Flow
 
 - **Planning**: separate refactor, interface, core logic, integration, and tests;
-  verify each layer compiles and tests independently. For a worked split, see
-  `references/example-session-expire.md` only when needed.
-- **Maintenance**: map current ancestry and local/remote SHAs first; record
-  pre-rewrite parent SHAs before any rebase; cascade bottom-up (`--onto`); verify
-  with `git diff --check`, `git range-diff`, and repo checks.
+  verify each layer builds and tests independently (see
+  `references/example-session-expire.md` only if needed).
+- **Maintenance**: map ancestry and local/remote SHAs first; record pre-rewrite
+  parent SHAs before rebase; cascade bottom-up (`--onto`); verify each layer's
+  `<parent>..<branch>` range with `git diff --check`, `git range-diff`, and repo
+  format/static/test checks (not worktree-only diffs).
 - **Push & merge**: use `--force-with-lease` only after fetching remote SHAs and
   inspecting replayed deltas; merge bottom-to-top (`L1 -> rebase L2 -> merge L2`).
 
-Load [`references/recipes.md`](references/recipes.md) for the exact splitting
-algorithm, pre-mutation/force-push checklists, and `git` command sequences.
+Load [`references/recipes.md`](references/recipes.md) for splitting steps,
+checklists, and `git` recipes.
 
 ## Output Templates
 

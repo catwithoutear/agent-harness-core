@@ -103,6 +103,9 @@ descriptions drift.
   project overlay?
 - Is there a cheaper tool or validation guard that should enforce the rule
   instead of prose?
+- If this failure class recurred after 2+ prose-only edits, have you checked
+  whether a tool entrypoint, path fix, or executable guard should replace another
+  prose patch?
 
 ## Common Mistakes
 
@@ -110,3 +113,5 @@ descriptions drift.
 - Duplicating a detailed rule that belongs in a validator, hook, or manifest.
 - Letting an orchestration skill obscure required specialist skills.
 - Migrating project-domain behavior into core.
+- Editing a rule or skill boundary without a repo-wide grep to sync conflicting
+  statements and contract tests.

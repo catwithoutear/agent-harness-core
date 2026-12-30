@@ -84,10 +84,9 @@ git checkout L2 && git rebase --onto L1 <old-L1> L2
 git checkout L3 && git rebase --onto L2 <old-L2> L3
 ```
 
-`<old-L1>` and `<old-L2>` are the pre-rewrite parent SHAs recorded before
-mutation; never guess them after refs have moved. Use `git rebase --update-refs`
-only on a confirmed linear local-only stack, and inspect moved refs manually
-after any `--abort`.
+Record pre-rewrite `<old-L1>`/`<old-L2>` before mutation; never guess after refs
+move. Use `git rebase --update-refs` only on a confirmed linear local-only stack,
+and inspect moved refs manually after any `--abort`.
 
 ### Post-Cascade Checks
 
@@ -95,6 +94,7 @@ after any `--abort`.
 git diff --check <parent>..<branch>
 git range-diff <old-parent>..<old-branch> <new-parent>..<new-branch>
 git log --oneline --graph --decorate <base>..<top>
+# Run repo format/lint/test checks over <parent>..<branch>, not worktree-only diffs
 ```
 
 ## Push And Merge Recipes
