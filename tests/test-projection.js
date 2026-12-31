@@ -2370,6 +2370,294 @@ export async function run(test) {
       assert.equal(fs.readFileSync(excludePath, "utf8"), beforeParentExclude);
     });
   });
+
+  await test("regression: gitExclude never rolls up /.changes/ on empty repo, matches dry-run dir slash, preflights malformed markers with zero writes, and supports multi-worktree subset verify", () => {
+    withTempTarget((root) => {
+      // 1. Brand-new repo with ZERO tracked .changes/* files must exclude /.changes/templates/, never /.changes/
+      const freshRepo = path.join(root, "fresh-repo");
+      fs.mkdirSync(freshRepo, { recursive: true });
+      execFileSync("git", ["init", "-q"], { cwd: freshRepo });
+      execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: freshRepo });
+      execFileSync("git", ["config", "user.name", "Test"], { cwd: freshRepo });
+      execFileSync("git", ["config", "core.excludesfile", "/dev/null"], { cwd: freshRepo });
+      // Track one file under .agents/skills/ to also verify unrolled skill directory trailing '/' in --dry-run vs apply.
+      const trackedKeep = path.join(freshRepo, ".agents", "skills", "team-keep.md");
+      fs.mkdirSync(path.dirname(trackedKeep), { recursive: true });
+      fs.writeFileSync(trackedKeep, "# keep\n", "utf8");
+      execFileSync("git", ["add", "-f", ".agents/skills/team-keep.md"], { cwd: freshRepo });
+      execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: freshRepo });
+
+      const freshDry = capture(() =>
+        runHarnessProject([
+          "--target", freshRepo,
+          "--dry-run",
+          "--clients", "codex,antigravity,dsh,pi,omp",
+          "--content", "rules,templates,skills,subagents",
+          "--skills", "ask-harness",
+          "--json"
+        ])
+      );
+      assert.equal(freshDry.status, 0, freshDry.stdout + freshDry.stderr);
+      const dryEntries = JSON.parse(freshDry.stdout).gitExclude.entries;
+      assert(dryEntries.includes("/.changes/templates/"), JSON.stringify(dryEntries));
+      assert(!dryEntries.includes("/.changes/"), JSON.stringify(dryEntries));
+      assert(dryEntries.includes("/.agents/skills/ask-harness/"), JSON.stringify(dryEntries));
+
+      const freshApply = capture(() =>
+        runHarnessProject([
+          "--target", freshRepo,
+          "--conflict", "overwrite",
+          "--clients", "codex,antigravity,dsh,pi,omp",
+          "--content", "rules,templates,skills,subagents",
+          "--skills", "ask-harness",
+          "--json"
+        ])
+      );
+      assert.equal(freshApply.status, 0, freshApply.stdout + freshApply.stderr);
+      const applyEntries = JSON.parse(freshApply.stdout).gitExclude.entries;
+      assert.deepEqual(applyEntries, dryEntries);
+
+      // Creating an active .changes/my-feature/plan.md must NOT be hidden by .git/info/exclude!
+      const activePlan = path.join(freshRepo, ".changes", "my-feature", "plan.md");
+      fs.mkdirSync(path.dirname(activePlan), { recursive: true });
+      fs.writeFileSync(activePlan, "# active plan\n", "utf8");
+      const statusOut = execFileSync("git", ["status", "--porcelain"], { cwd: freshRepo, encoding: "utf8" });
+      assert.match(statusOut, /^\?\? \.changes\//m);
+      fs.rmSync(path.join(freshRepo, ".changes", "my-feature"), { recursive: true, force: true });
+
+      // 2. Linked sibling worktree narrow projection preserves shared exclude entries, and both worktrees pass --verify.
+      const linkedWt = path.join(root, "linked-wt");
+      execFileSync("git", ["worktree", "add", "-q", "-b", "feat/narrow", linkedWt], { cwd: freshRepo });
+      // Also place unmanaged .changes/templates/* files in linkedWt and use --conflict skip so templates are skipped in state.operations.
+      const unmanagedPlanTpl = path.join(linkedWt, ".changes", "templates", "plan.md");
+      const unmanagedDrTpl = path.join(linkedWt, ".changes", "templates", "decisions", "decision-record.md");
+      fs.mkdirSync(path.dirname(unmanagedDrTpl), { recursive: true });
+      fs.writeFileSync(unmanagedPlanTpl, "# unmanaged plan template\n", "utf8");
+      fs.writeFileSync(unmanagedDrTpl, "# unmanaged dr template\n", "utf8");
+
+      const linkedApply = capture(() =>
+        runHarnessProject([
+          "--target", linkedWt,
+          "--conflict", "skip",
+          "--clients", "codex",
+          "--content", "rules,templates",
+          "--json"
+        ])
+      );
+      assert.equal(linkedApply.status, 0, linkedApply.stdout + linkedApply.stderr);
+      const sharedExcludePath = path.join(freshRepo, ".git", "info", "exclude");
+      const sharedExcludeText = fs.readFileSync(sharedExcludePath, "utf8");
+      assert.match(sharedExcludeText, /^\/\.pi\/$/m);
+      assert.match(sharedExcludeText, /^\/\.omp\/$/m);
+      assert.match(sharedExcludeText, /^\/\.changes\/templates\/$/m);
+
+      const verifyFresh = capture(() =>
+        runHarnessProject([
+          "--target", freshRepo,
+          "--clients", "codex,antigravity,dsh,pi,omp",
+          "--content", "rules,templates,skills,subagents",
+          "--skills", "ask-harness",
+          "--verify",
+          "--json"
+        ])
+      );
+      assert.equal(verifyFresh.status, 0, verifyFresh.stdout + verifyFresh.stderr);
+
+      const verifyLinked = capture(() =>
+        runHarnessProject([
+          "--target", linkedWt,
+          "--clients", "codex",
+          "--content", "rules,templates",
+          "--verify",
+          "--json"
+        ])
+      );
+      assert.equal(verifyLinked.status, 0, verifyLinked.stdout + verifyLinked.stderr);
+
+      // 3. Malformed .git/info/exclude fails closed in BOTH --dry-run and apply with ZERO target writes.
+      const malformedRepo = path.join(root, "malformed-repo");
+      fs.mkdirSync(malformedRepo, { recursive: true });
+      execFileSync("git", ["init", "-q"], { cwd: malformedRepo });
+      const malformedExclude = path.join(malformedRepo, ".git", "info", "exclude");
+      fs.mkdirSync(path.dirname(malformedExclude), { recursive: true });
+      fs.writeFileSync(malformedExclude, "# >>> agent-harness-core projection (managed)\n/.rules/\n", "utf8");
+
+      const malDry = capture(() =>
+        runHarnessProject([
+          "--target", malformedRepo,
+          "--dry-run",
+          "--clients", "codex",
+          "--content", "rules",
+          "--json"
+        ])
+      );
+      assert.equal(malDry.status, 1);
+      assert.equal(JSON.parse(malDry.stdout).ok, false);
+      assert.match(malDry.stdout, /malformed/);
+
+      const malApply = capture(() =>
+        runHarnessProject([
+          "--target", malformedRepo,
+          "--conflict", "overwrite",
+          "--clients", "codex",
+          "--content", "rules",
+          "--json"
+        ])
+      );
+      assert.equal(malApply.status, 1);
+      assert.equal(JSON.parse(malApply.stdout).ok, false);
+      assert.equal(fs.existsSync(path.join(malformedRepo, ".harness")), false);
+      assert.equal(fs.existsSync(path.join(malformedRepo, ".rules")), false);
+
+      // 4. git ls-files failure (corrupt .git/index directory) degrades gracefully to reason: "git_error".
+      const brokenGitRepo = path.join(root, "broken-git-repo");
+      fs.mkdirSync(brokenGitRepo, { recursive: true });
+      execFileSync("git", ["init", "-q"], { cwd: brokenGitRepo });
+      fs.rmSync(path.join(brokenGitRepo, ".git", "index"), { recursive: true, force: true });
+      fs.mkdirSync(path.join(brokenGitRepo, ".git", "index"), { recursive: true });
+      const brokenGitDry = capture(() =>
+        runHarnessProject([
+          "--target", brokenGitRepo,
+          "--dry-run",
+          "--clients", "codex",
+          "--content", "rules",
+          "--json"
+        ])
+      );
+      assert.equal(brokenGitDry.status, 0, brokenGitDry.stdout + brokenGitDry.stderr);
+      assert.deepEqual(JSON.parse(brokenGitDry.stdout).gitExclude, {
+        state: "skipped",
+        reason: "git_error",
+        path: null,
+        entries: []
+      });
+    });
+  });
+
+  await test("regression: fail-closed empty --skills/--pack-skills/--skill-categories, unknown category, whitespace YAML continuation, and sequential cross-pack collision", () => {
+    withTempSkillPack("@example/pack-a", ["shared-ext"], (packA) => {
+      withTempSkillPack("@example/pack-b", ["shared-ext"], (packB) => {
+        withTempTarget((target) => {
+          for (const badArgs of [
+            ["--target", target, "--dry-run", "--content", "skills", "--skills", "", "--json"],
+            ["--target", target, "--dry-run", "--content", "skills", "--skills=", "--json"],
+            ["--target", target, "--dry-run", "--content", "skills", "--skills", "--json"],
+            ["--target", target, "--dry-run", "--content", "skills", "--skill-pack", packA, "--pack-skills", "", "--json"],
+            ["--target", target, "--dry-run", "--content", "skills", "--skill-categories", "", "--json"],
+            ["--target", target, "--dry-run", "--content", "skills", "--skill-categories", "third-party", "--json"],
+            ["--target", target, "--dry-run", "--content", "skills", "--skill-categories", "nonexistent", "--json"]
+          ]) {
+            const res = capture(() => runHarnessProject(badArgs));
+            assert.equal(res.status, 2, `expected exit 2 for ${JSON.stringify(badArgs)}, got ${res.status}: ${res.stdout}`);
+          }
+
+          // Sequential cross-pack collision: Pack A owns shared-ext -> Pack B must fail closed with collision.
+          const runA = capture(() =>
+            runHarnessProject([
+              "--target", target,
+              "--conflict", "overwrite",
+              "--clients", "codex",
+              "--content", "skills",
+              "--skill-pack", packA,
+              "--pack-skills", "shared-ext",
+              "--json"
+            ])
+          );
+          assert.equal(runA.status, 0, runA.stdout + runA.stderr);
+
+          const runB = capture(() =>
+            runHarnessProject([
+              "--target", target,
+              "--conflict", "overwrite",
+              "--clients", "codex",
+              "--content", "skills",
+              "--skill-pack", packB,
+              "--pack-skills", "shared-ext",
+              "--json"
+            ])
+          );
+          assert.equal(runB.status, 1);
+          assert.match(runB.stdout, /projection-target-collision/);
+
+          // v3 consumer without source_pack upgrades cleanly in place to packA.
+          withTempTarget((v3Target) => {
+            const skillDir = path.join(v3Target, ".agents", "skills", "shared-ext");
+            fs.cpSync(path.join(packA, "skills", "shared-ext"), skillDir, { recursive: true });
+            const dirHash = hashDirectory(skillDir);
+            const statePath = path.join(v3Target, ".harness", "projection-state.json");
+            fs.mkdirSync(path.dirname(statePath), { recursive: true });
+            fs.writeFileSync(
+              statePath,
+              serializeProjectionState({
+                schema_version: 2,
+                package: "@catwithoutear/agent-harness-core",
+                package_version: "3.0.0",
+                operations: [{
+                  id: crypto.createHash("sha256").update(`projection-operation\0materialize-copy\0${skillDir}`).digest("hex"),
+                  target: skillDir,
+                  strategy: "materialize-copy",
+                  mode: "copy",
+                  sources: [{ path: "/legacy-core/skills/third-party/shared-ext", hash: dirHash }],
+                  desired_hash: dirHash,
+                  renderer: null,
+                  consumers: [{ asset_id: "shared-ext", kind: "skills", client: "codex", scope: "project" }]
+                }]
+              }),
+              "utf8"
+            );
+            const upgrade = capture(() =>
+              runHarnessProject([
+                "--target", v3Target,
+                "--conflict", "overwrite",
+                "--clients", "codex",
+                "--content", "skills",
+                "--skill-pack", packA,
+                "--pack-skills", "shared-ext",
+                "--json"
+              ])
+            );
+            assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
+            const upgradedState = JSON.parse(fs.readFileSync(statePath, "utf8"));
+            const upgradedOp = upgradedState.operations.find((op) => op.target === skillDir);
+            assert(upgradedOp, "expected shared-ext operation in upgraded state");
+            assert.equal(upgradedOp.consumers[0].source_pack, "@example/pack-a");
+          });
+
+          // OMP role with whitespace-only YAML continuation lines under `mcp:` must fail closed.
+          withTempTarget((ompTarget) => {
+            const okOmp = capture(() =>
+              runHarnessProject([
+                "--target", ompTarget,
+                "--conflict", "overwrite",
+                "--clients", "omp",
+                "--content", "subagents",
+                "--json"
+              ])
+            );
+            assert.equal(okOmp.status, 0, okOmp.stdout + okOmp.stderr);
+            const ompRole = path.join(ompTarget, ".omp", "agents", "reviewer.md");
+            const original = fs.readFileSync(ompRole, "utf8");
+            fs.writeFileSync(
+              ompRole,
+              original.replace("---\n\n", "mcp:\n   \n\t\n---\n\n"),
+              "utf8"
+            );
+            const badDry = capture(() =>
+              runHarnessProject([
+                "--target", ompTarget,
+                "--dry-run",
+                "--clients", "omp",
+                "--content", "subagents",
+                "--json"
+              ])
+            );
+            assert.equal(badDry.status, 1);
+            assert.match(badDry.stdout, /unsupported or duplicate OMP role configuration/);
+          });
+        });
+      });
+    });
+  });
 }
 
 function projectionBinding(overrides = {}) {

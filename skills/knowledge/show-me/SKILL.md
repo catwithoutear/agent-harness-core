@@ -74,9 +74,9 @@ Structural lint and rendering checks alone do not establish design correctness.
 | Situation | Use |
 |---|---|
 | Quick in-chat understanding of a small concept | the inline forms above |
-| Dense or polished interactive HTML diagram; validated diagram; exports | `archify` (opt-in third-party) — follow its contract |
-| Raw Mermaid source, theme, or batch rendering | `mermaid-diagrams` (opt-in third-party) |
-| Standalone dark-themed HTML/SVG infra diagram | `architecture-diagram` (opt-in third-party) |
+| Dense or polished interactive HTML diagram; validated diagram; exports | `archify` (external skill pack) — follow its contract |
+| Raw Mermaid source, theme, or batch rendering | `mermaid-diagrams` (external skill pack) |
+| Standalone dark-themed HTML/SVG infra diagram | `architecture-diagram` (external skill pack) |
 | Source-grounded design/code handoff report | `design-code-explainer` (core) |
 
 ## Guidance

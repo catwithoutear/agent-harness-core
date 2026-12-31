@@ -626,6 +626,122 @@ export async function run(test) {
       );
     });
   });
+
+  await test("regression: empty status frontmatter, raw changeId/ignored dirs, R100+ rounds, unknown CLI flags, schema v4 check, and cwd inside ignored .changes dirs", () => {
+    withTempRepo((repo) => {
+      // Seed ignored .changes directories on disk to ensure they are still rejected as change IDs and ignored by findCwdChange.
+      for (const ignoredDir of ["archive", "templates", ".control"]) {
+        fs.mkdirSync(path.join(repo, ".changes", ignoredDir, "nested-item"), { recursive: true });
+        const ctx = resolveChangeContext({
+          cwd: path.join(repo, ".changes", ignoredDir, "nested-item"),
+          env: {}
+        });
+        assert.equal(ctx.change_id, null, `cwd inside .changes/${ignoredDir} must not resolve a change_id`);
+      }
+
+      // Raw changeId validation rejects traversal, non-kebab, and ignored_change_dirs with exit 2.
+      for (const badId of [".", "..", "../escape", "a/b", "a\\b", "Bad_Case", "archive", "templates", ".control"]) {
+        const valBad = capture(() => runChangeValidate(["--state-root", repo, "--change", badId, "--json"]));
+        assert.equal(valBad.status, 2, `validator must exit 2 for --change ${badId}`);
+        assert.match(valBad.stderr, /invalid change id/);
+
+        const docInitBad = capture(() => runChangeDoc(["--state-root", repo, "init", badId]));
+        assert.equal(docInitBad.status, 2, `doc-tool init must exit 2 for ${badId}`);
+        assert.match(docInitBad.stderr, /invalid change id/);
+
+        const docStatusBad = capture(() => runChangeDoc(["--state-root", repo, "status", badId]));
+        assert.equal(docStatusBad.status, 2, `doc-tool status must exit 2 for ${badId}`);
+        assert.match(docStatusBad.stderr, /invalid change id/);
+      }
+
+      // Unknown CLI flags/options and extra positionals fail closed with exit 2.
+      assert.equal(capture(() => runChangeDoc(["--bogus"])).status, 2);
+      assert.equal(capture(() => runChangeDoc(["policy", "--bogus"])).status, 2);
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "init", "ok-change", "--bogus"])).status, 2);
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "init", "ok-change", "extra-pos"])).status, 2);
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "status", "--json=maybe"])).status, 2);
+
+      // Boolean flag before subcommand (--json init ...) works without swallowing subcommand; --json=false emits text.
+      const preJsonInit = capture(() => runChangeDoc(["--json", "--state-root", repo, "init", "round-check"]));
+      assert.equal(preJsonInit.status, 0, preJsonInit.stderr);
+      assert.equal(JSON.parse(preJsonInit.stdout).change_id, "round-check");
+
+      const falseJsonStatus = capture(() =>
+        runChangeDoc(["--state-root", repo, "status", "round-check", "--json=false"])
+      );
+      assert.equal(falseJsonStatus.status, 0, falseJsonStatus.stderr);
+      assert.match(falseJsonStatus.stdout, /^round-check\tplan=draft/);
+
+      // Review round R100+ works across add-review (--round 100 and auto-increment 101), status, and validator.
+      const r100 = capture(() =>
+        runChangeDoc([
+          "--state-root",
+          repo,
+          "add-review",
+          "round-check",
+          "--slug",
+          "century-mark",
+          "--round",
+          "100",
+          "--json"
+        ])
+      );
+      assert.equal(r100.status, 0, r100.stderr);
+      assert.equal(JSON.parse(r100.stdout).path, "reviews/R100-century-mark.md");
+
+      const r101 = capture(() =>
+        runChangeDoc(["--state-root", repo, "add-review", "round-check", "--slug", "next-round", "--json"])
+      );
+      assert.equal(r101.status, 0, r101.stderr);
+      assert.equal(JSON.parse(r101.stdout).round, 101);
+      assert.equal(JSON.parse(r101.stdout).path, "reviews/R101-next-round.md");
+
+      const statusRounds = JSON.parse(
+        capture(() => runChangeDoc(["--state-root", repo, "status", "round-check", "--json"])).stdout
+      );
+      assert.deepEqual(statusRounds.reviews.map((r) => r.round), [100, 101]);
+
+      const valRounds = capture(() =>
+        runChangeValidate(["--state-root", repo, "--change", "round-check", "--json"])
+      );
+      assert.equal(valRounds.status, 0, valRounds.stdout + valRounds.stderr);
+
+      // Empty `status:` frontmatter MUST fail validator (no empty-string bypass).
+      const planPath = path.join(repo, ".changes", "round-check", "plan.md");
+      const origPlan = fs.readFileSync(planPath, "utf8");
+      fs.writeFileSync(planPath, origPlan.replace("status: draft", "status:"), "utf8");
+      const emptyStatusVal = capture(() =>
+        runChangeValidate(["--state-root", repo, "--change", "round-check", "--json"])
+      );
+      assert.equal(emptyStatusVal.status, 1);
+      assert(
+        JSON.parse(emptyStatusVal.stdout).changes[0].errors.some((e) => e.includes("is not allowed for artifact plan"))
+      );
+      fs.writeFileSync(planPath, origPlan, "utf8");
+
+      // Legacy v2 .rules/change-doc-schema.json (version !== 4) fails closed with exit 2; custom v4 changes_dir works.
+      const overlaySchemaPath = path.join(repo, ".rules", "change-doc-schema.json");
+      fs.mkdirSync(path.dirname(overlaySchemaPath), { recursive: true });
+      fs.writeFileSync(overlaySchemaPath, JSON.stringify({ version: 2, paths: { changes_dir: ".changes" } }), "utf8");
+      assert.equal(capture(() => runChangeDoc(["--state-root", repo, "status"])).status, 2);
+      assert.equal(capture(() => runChangeValidate(["--state-root", repo, "--all-active"])).status, 2);
+
+      const pkgSchema = JSON.parse(
+        fs.readFileSync(path.join(packageRoot, "schemas", "change-workspace.schema.json"), "utf8")
+      );
+      pkgSchema.paths.changes_dir = ".custom-changes";
+      fs.writeFileSync(overlaySchemaPath, JSON.stringify(pkgSchema, null, 2), "utf8");
+      const customInit = capture(() =>
+        runChangeDoc(["--state-root", repo, "init", "custom-dir-item", "--json"])
+      );
+      assert.equal(customInit.status, 0, customInit.stderr);
+      assert.equal(fs.existsSync(path.join(repo, ".custom-changes", "custom-dir-item", "plan.md")), true);
+      const customVal = capture(() =>
+        runChangeValidate(["--state-root", repo, "--change", "custom-dir-item", "--json"])
+      );
+      assert.equal(customVal.status, 0, customVal.stdout + customVal.stderr);
+    });
+  });
 }
 
 function withTempRepo(fn) {

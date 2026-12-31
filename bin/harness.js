@@ -6,7 +6,8 @@ import { validateCurrentManifest } from "../lib/manifest/validate.js";
 import { runWorktreesCommand } from "../lib/worktree-audit.js";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const args = parseArgs(process.argv.slice(2));
+const rawArgv = process.argv.slice(2);
+const args = parseArgs(rawArgv);
 const [subcommand] = args.positionals;
 
 if (!subcommand || (subcommand === "help") || (hasFlag(args, "help") && args.positionals.length === 0)) {
@@ -43,7 +44,12 @@ if (subcommand === "manifest") {
 }
 
 if (subcommand === "worktrees") {
-  process.exit(runWorktreesCommand(process.argv.slice(3)));
+  const subcommandIndex = args.positionalIndices[0];
+  const subArgv = [
+    ...rawArgv.slice(0, subcommandIndex),
+    ...rawArgv.slice(subcommandIndex + 1)
+  ];
+  process.exit(runWorktreesCommand(subArgv));
 }
 
 process.stderr.write(`Unknown harness command: ${subcommand}\n`);

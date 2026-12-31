@@ -41,10 +41,10 @@ Do not use this skill when repository-native precedent or source reading already
 answers the question. Do not use it to bypass review or task planning. Avoid
 editing production paths unless the user approves and the worktree is isolated.
 
-Preferred locations:
+Preferred location:
 
-- `.changes/<change>/prototype/` (ephemeral scratch, clean before handoff) or
-  `$TMPDIR/<change>-prototype/` for throwaway scripts, fixtures, or logs.
+- `$TMPDIR/<change>-prototype/` for throwaway scripts, fixtures, or logs (keep
+  out of `.changes/<change>/`).
 
 ## Arena Multi-Worktree Competition (Optional)
 

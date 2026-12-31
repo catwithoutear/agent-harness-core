@@ -47,7 +47,7 @@ Review:
 - edit permission for review-only or plan-only agents;
 - bash/network access for roles that should only inspect text;
 - ability to commit, publish, resolve comments, or mutate external systems;
-- sandbox and mode settings for Codex/Antigravity where present.
+- sandbox, tool, and mode settings for Codex, Antigravity, DSH, Pi, and OMP where present.
 
 Authority mismatch examples:
 
@@ -165,7 +165,7 @@ Mentally simulate:
 
 - **Total Score**: X/120 (X%)
 - **Grade**: [A/B/C/D/F]
-- **Client Format**: [Codex/Antigravity/Shared Markdown/Other]
+- **Client Format**: [Codex / Antigravity / DSH Shared Markdown / Pi / OMP / Other]
 - **Role Type**: [review/planning/research/implementation/orchestration/etc.]
 - **Readiness**: [Production-ready / Needs targeted revision / Needs redesign]
 - **Verdict**: [one sentence]

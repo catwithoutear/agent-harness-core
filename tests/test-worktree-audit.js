@@ -168,4 +168,52 @@ export async function run(test) {
       fs.rmSync(nonGit, { recursive: true, force: true });
     }
   });
+
+  await test("regression: --json before positional, --json=false, non-main repo never falls back to HEAD, origin/HEAD resolution, and broken worktree git status fails closed", () => {
+    withTempRepo((repoDir) => {
+      // `harness --json worktrees` works without swallowing `worktrees`, and `--json=false` outputs table text.
+      const preJson = runCli(["--json", "worktrees"], repoDir);
+      assert.equal(preJson.status, 0, preJson.stderr);
+      assert.equal(JSON.parse(preJson.stdout).command, "harness worktrees");
+
+      const falseJson = runCli(["--json=false", "worktrees"], repoDir);
+      assert.equal(falseJson.status, 0, falseJson.stderr);
+      assert.match(falseJson.stdout, /^Base: main/m);
+
+      //Broken linked worktree .git file causes countDirtyFiles to fail closed (exit 2) instead of { wip: 0, scratch: 0 }.
+      const brokenWt = path.join(repoDir, ".worktree", "feat", "broken-wt");
+      fs.mkdirSync(path.dirname(brokenWt), { recursive: true });
+      git(repoDir, ["worktree", "add", brokenWt, "-b", "feat/broken-wt", "main"]);
+      fs.writeFileSync(path.join(brokenWt, ".git"), "gitdir: /nonexistent/broken/gitdir\n", "utf8");
+      const brokenRes = runCli(["worktrees", "--json"], repoDir);
+      assert.equal(brokenRes.status, 2);
+      assert.match(brokenRes.stderr, /git status failed/);
+    });
+
+    // Custom-branch-only repo (no main/master/origin/*) must return base: { ref: null, sha: null } and merged: null (NEVER HEAD / merged: true).
+    const customRepo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "harness-wt-custom-")));
+    try {
+      git(customRepo, ["init", "-b", "feat/standalone"]);
+      git(customRepo, ["config", "user.name", "Harness Test"]);
+      git(customRepo, ["config", "user.email", "harness@example.test"]);
+      fs.writeFileSync(path.join(customRepo, "file.txt"), "hello\n", "utf8");
+      git(customRepo, ["add", "file.txt"]);
+      git(customRepo, ["commit", "-m", "standalone commit"]);
+
+      const standalone = auditWorktrees({ cwd: customRepo });
+      assert.deepEqual(standalone.base, { ref: null, sha: null });
+      assert.equal(standalone.worktrees[0].merged, null);
+      assert.equal(standalone.summary.merged, 0);
+
+      // Setting refs/remotes/origin/HEAD -> refs/remotes/origin/trunk resolves origin/trunk automatically.
+      const headSha = git(customRepo, ["rev-parse", "HEAD"]);
+      git(customRepo, ["update-ref", "refs/remotes/origin/trunk", headSha]);
+      git(customRepo, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+      const withOriginHead = auditWorktrees({ cwd: customRepo });
+      assert.equal(withOriginHead.base.ref, "origin/trunk");
+      assert.equal(withOriginHead.base.sha, headSha);
+    } finally {
+      fs.rmSync(customRepo, { recursive: true, force: true });
+    }
+  });
 }

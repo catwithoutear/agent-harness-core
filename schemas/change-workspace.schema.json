@@ -39,7 +39,7 @@
     ]
   },
   "reviews": {
-    "pattern": "^R\\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
+    "pattern": "^R\\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$",
     "allowed_statuses": [
       "draft",
       "ready"
