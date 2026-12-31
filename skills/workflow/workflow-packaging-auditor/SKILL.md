@@ -81,6 +81,17 @@ Use when an existing asset already covers 50%+ of the candidate. Prefer extensio
 
 Candidate is not ready. Common reasons: not enough evidence, unclear repeatability, too many special cases, no stable input/output, better solved by documentation than an active asset.
 
+## Rule Codification Promotion Ladder
+
+When recurring errors or rules appear across sessions, enforce at the highest
+deterministic layer that fits—prose is the last resort:
+
+1. **Architecture / Boundary**: separate ownership or eliminate the invalid state by construction.
+2. **Types / Schemas**: reject malformed shapes statically or at parse time.
+3. **Linter / Hook / CLI Guard**: fail closed with an actionable remediation message.
+4. **Automated Tests**: lock regression invariants and negative paths in CI.
+5. **Prose (Skill / Rule)**: document only what code cannot enforce; once a rule is codified in layers 1–4, **delete the obsolete prose** so one source of truth remains.
+
 ---
 
 ## Scoring Model

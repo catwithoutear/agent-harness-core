@@ -1,6 +1,7 @@
 ---
 name: technical-doc-refinement
 description: Use when refining technical prose, PR/MR descriptions, release notes, runbooks, specs, reports, or architecture notes for clarity, precise terminology, anti-AI tone, and progressive structure.
+disable-model-invocation: true
 ---
 
 # Technical Doc Refinement
@@ -22,10 +23,9 @@ Use this for cleanup-oriented writing work:
 - organize content by dependency or reader workflow,
 - remove AI-ish tone from user-facing prose.
 
-Use `design-doc-refiner` when the user needs a solution design with behavior,
-contracts, risks, ambiguities, and validation intent. After that design is
-reviewed, use `change-planner` for formal task slicing; require a reviewed
-`implementation-design/` pack first when the workflow trigger applies.
+Use `change-planner` when the user needs a solution plan with behavior,
+contracts, option comparisons, ambiguity checks, validation intent, and task
+slices in `.changes/<change>/plan.md`.
 
 Use an external `humanizer`-style writing skill only when the task is
 non-technical prose, personal voice matching, marketing copy, or a broad

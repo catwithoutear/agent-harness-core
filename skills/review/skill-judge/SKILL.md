@@ -14,7 +14,9 @@ agent's behavior, and a small enough body that it does not waste shared context.
 1. Read the target `SKILL.md` completely.
 2. Read only the bundled resources needed to understand the behavior being
    evaluated.
-3. Read `references/rubric.md` before scoring.
+3. Read `references/rubric.md` before scoring. When validating whether a skill
+   adds real behavioral delta over baseline or justifies its prompt budget,
+   run [references/blinded-ablation-protocol.md](references/blinded-ablation-protocol.md).
 4. Compare frontmatter, body, resources, and validation evidence against the
    rubric.
 5. Return risk-ordered findings before suggestions.

@@ -41,25 +41,29 @@ that is an actual shipped capability.
 
 ## Supported Clients & Shared Role Layer
 
-Core registers two projection clients: `codex` and `antigravity`. Invalid or
-removed client/content names fail closed. `--content subagents` renders
-client-native agents (`.codex/agents/<name>.toml`,
-`.agents/antigravity/agents/<name>.md`) and materializes the shared Markdown
-role layer at `.agents/roles/<name>.md` (global: `~/.agents/roles/<name>.md`).
+Core registers five projection clients (`codex`, `antigravity`, `dsh`, `pi`,
+and `omp`). Invalid or removed client/content names fail closed.
+`--content subagents` renders client-native agents where `capabilities.subagents`
+is `true` (`.codex/agents/<name>.toml`, `.agents/antigravity/agents/<name>.md`,
+`.pi/agents/<name>.md`, `.omp/agents/<name>.md`, plus their global equivalents)
+and materializes the shared Markdown role layer at `.agents/roles/<name>.md`
+(global: `~/.agents/roles/<name>.md`) for the three canonical envelopes
+(`explorer`, `code-worker`, `reviewer`).
 
 ## DSH Delegation
 
 Core ships no DSH host plugin and requires no `.dsh/agents` directory. DSH
-consumes shared `.rules/`, `.agents/skills/`, and opens role definitions from
-`.agents/roles/<role>.md` (fallback `~/.agents/roles/<role>.md`) before passing
-them to its native `subagent` facility.
+(`capabilities.subagents: false`) consumes shared `.rules/`, `.agents/skills/`,
+and opens role definitions from `.agents/roles/<role>.md` (fallback
+`~/.agents/roles/<role>.md`) before passing them to its native `subagent`
+facility.
 
-For a DSH-only workspace, materialize the shared roots via Codex projection:
+For a DSH-only workspace, materialize the shared roots via:
 
 ```bash
 node bin/harness-project.js \
   --target <client-root> \
-  --clients codex \
+  --clients dsh \
   --content rules,templates,skills,subagents \
   --conflict overwrite \
   --json

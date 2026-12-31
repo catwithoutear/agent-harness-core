@@ -1,0 +1,6 @@
+interface:
+  display_name: "Show Me"
+  short_description: "Explain a topic visually via the smallest fitting view"
+  default_prompt: "Use $show-me to visualize the current topic with the smallest fitting view."
+policy:
+  allow_implicit_invocation: false

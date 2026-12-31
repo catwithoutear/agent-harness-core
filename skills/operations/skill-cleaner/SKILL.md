@@ -1,12 +1,12 @@
 ---
 name: skill-cleaner
-description: Use when auditing Codex, Hermes, OpenCode, or OMP skills for loaded roots, duplicates, unused skills, prompt-budget cost, compact descriptions, or cleanup candidates.
+description: Use when auditing Codex, Pi, or OMP skills for loaded roots, duplicates, unused skills, prompt-budget cost, compact descriptions, or cleanup candidates.
 ---
 
 # Skill Cleaner
 
 Use this when trimming skill prompt budget, finding duplicate skills, auditing
-enabled/disabled skill roots, comparing skills across Codex/Hermes/OpenCode/OMP,
+enabled/disabled skill roots, comparing skills across Codex/Pi/OMP,
 or deciding which skills/plugins to remove.
 
 ## Workflow
@@ -21,8 +21,8 @@ Useful variants:
 
 ```bash
 python3 scripts/skill-cleaner.py --no-logs
-python3 scripts/skill-cleaner.py --agent codex --agent opencode --no-logs
-python3 scripts/skill-cleaner.py --agent hermes --agent omp --months 6 --deep-logs
+python3 scripts/skill-cleaner.py --agent codex --agent pi --no-logs
+python3 scripts/skill-cleaner.py --agent pi --agent omp --months 6 --deep-logs
 python3 scripts/skill-cleaner.py --context-tokens 272000 --budget-percent 2 --no-logs
 python3 scripts/skill-cleaner.py --root ~/example/skills --no-logs
 python3 scripts/skill-cleaner.py --json --no-logs
@@ -49,10 +49,12 @@ python3 skills/operations/skill-cleaner/scripts/skill-cleaner.py --no-logs
 
 ## Analyzer Notes
 
-- Supported agents in `scripts/skill-cleaner.py`: `codex`, `hermes`, `opencode`,
-  and `omp` (`antigravity` is **not** a CLI `--agent` flag; audit Antigravity
-  using the manual read-only checklist below).
-- OpenCode and OMP include their own skill roots plus shared `~/.agents/skills`.
+- Supported agents in `scripts/skill-cleaner.py`: `codex`, `pi`, and `omp`
+  (`antigravity` is **not** a CLI `--agent` flag; audit Antigravity using the
+  manual read-only checklist below).
+- Pi (`~/.pi/agent/{skills,sessions,settings.json}`, `.pi/skills`, `.agents/skills`)
+  and OMP (`~/.omp/agent/{sessions,history.db,config.yml}`, `.agent/skills`,
+  `.agents/skills`) include their own roots plus shared `~/.agents/skills`.
 - `--root <path>` adds an explicit extra skill root and is useful for archives or repo-local experiments.
 - It applies Codex-like frontmatter rules: YAML frontmatter only, default name from parent dir, single-line sanitized `name` and `description`.
 - It estimates prompt budget with token cost `ceil(utf8_bytes / 4)`, then full descriptions -> equal description truncation -> omitted minimum lines.
@@ -77,8 +79,19 @@ never hand-edit `~/.gemini/config/config.json`):
   Antigravity's `GetAllPlugins` inventory) for enabled plugins shipping broken
   MCP-less skills or competing subagents.
 - After removing global skills, check sibling client roots (`~/.codex/skills/`,
-  `~/.config/opencode/skills/`, `~/.gemini/antigravity-cli/skills/`) for
+  `~/.pi/agent/skills/`, `~/.omp/agent/skills/`, `~/.agents/skills/`) for
   dangling symlinks.
+
+## Rule Codification Promotion Ladder
+
+When cleaning bloated skills or repeated prompt rules, promote rules up the
+ladder instead of leaving prose patches behind:
+
+1. **Architecture / Boundary**: eliminate invalid states or split packs (`--skill-pack`, `enabledByDefault: false`).
+2. **Types / Schemas**: validate frontmatter, `disable-model-invocation: true` + `agents/openai.yaml`, or manifest fields in schema/code.
+3. **Linter / Hook / CLI Guard**: fail closed in preflight or validators.
+4. **Automated Tests**: lock prompt-surface budgets and cross-client parity in CI.
+5. **Prose (Skill / Rule)**: keep prose only for what tooling cannot enforce; once codified in layers 1–4, **delete the obsolete prose**.
 
 ## Output Policy
 

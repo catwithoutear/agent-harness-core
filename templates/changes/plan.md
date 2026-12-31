@@ -15,6 +15,10 @@ description: "Change implementation plan."
 
 -
 
+## Slices
+
+- [ ] Define implementation slices.
+
 ## Validation
 
-- [ ]
+- [ ] Run the declared validation commands.

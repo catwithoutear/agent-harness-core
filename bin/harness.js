@@ -3,17 +3,26 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasFlag, parseArgs, printJson } from "../lib/cli/args.js";
 import { validateCurrentManifest } from "../lib/manifest/validate.js";
+import { runWorktreesCommand } from "../lib/worktree-audit.js";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = parseArgs(process.argv.slice(2));
 const [subcommand] = args.positionals;
 
-if (hasFlag(args, "help") || !subcommand) {
-  process.stdout.write(`harness <command>\n\nCommands:\n  manifest   Validate and summarize harness.manifest.json\n`);
+if (!subcommand || (subcommand === "help") || (hasFlag(args, "help") && args.positionals.length === 0)) {
+  process.stdout.write(
+    "harness <command>\n\nCommands:\n" +
+    "  manifest   Validate and summarize harness.manifest.json\n" +
+    "  worktrees  Audit git worktrees, merge status, dirty counts, size, and .changes\n"
+  );
   process.exit(0);
 }
 
 if (subcommand === "manifest") {
+  if (hasFlag(args, "help")) {
+    process.stdout.write("harness manifest [--json]\n");
+    process.exit(0);
+  }
   const result = validateCurrentManifest(packageRoot);
   if (hasFlag(args, "json")) {
     printJson({
@@ -31,6 +40,10 @@ if (subcommand === "manifest") {
     }
   }
   process.exit(result.ok ? 0 : 1);
+}
+
+if (subcommand === "worktrees") {
+  process.exit(runWorktreesCommand(process.argv.slice(3)));
 }
 
 process.stderr.write(`Unknown harness command: ${subcommand}\n`);

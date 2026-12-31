@@ -4,6 +4,8 @@
 .changes/templates/
 .harness/
 .memory/
+.omp/
+.pi/
 .rules/
 
 # Source files that common developer-global ignore rules may otherwise hide.

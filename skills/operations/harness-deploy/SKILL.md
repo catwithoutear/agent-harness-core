@@ -1,6 +1,7 @@
 ---
 name: harness-deploy
 description: Use when installing, updating, or migrating Harness skills, agent roles, or client projections into user-global or project locations.
+disable-model-invocation: true
 ---
 
 # Harness Deploy

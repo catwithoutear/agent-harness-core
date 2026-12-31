@@ -20,25 +20,26 @@ Use this skill for:
 
 - unfamiliar subsystems, entry points, registrations, or dispatch paths;
 - cross-module flows and ownership boundaries;
-- architecture-risk assessment before `proposal.md`, `design.md`, or
-  `tasks/*.md` are finalized;
+- architecture-risk assessment before `.changes/<change>/plan.md` or
+  `decisions/DR-*.md` is finalized;
 - source-backed research for `change-planner`.
 
 Do not use it for:
 
 - a small known-file edit with clear ownership;
 - bug diagnosis from a concrete failure symptom; use `diagnose`;
-- choosing a solution between alternatives; use the owning design process and
-  `grill-with-docs` when decisions need pressure-testing;
+- choosing a solution between alternatives; use `change-planner` and `grill`
+  (`docs` mode) when decisions need pressure-testing;
 - promoting speculative branch-only findings into the project-selected durable
   knowledge provider.
 
 ## Research Flow
 
-1. Locate the active change with `change-workspace-operator` when one exists.
+1. Locate the active change with `harness-change-doc status` when one exists.
 2. Read relevant entries from the project-selected durable knowledge provider,
-   plus `.specs`, rules, and current change artifacts, before broad source
-   search. If the repository selects no provider, proceed without inventing one.
+   plus `.specs`, rules, and current change artifacts (`plan.md`, `decisions/`),
+   before broad source search. If the repository selects no provider, proceed
+   without inventing one.
 3. Use repository-native code navigation first when available, then targeted
    text search.
 4. Verify every generated, inferred, or remembered architecture claim against
@@ -47,8 +48,8 @@ Do not use it for:
    - the named symbol, endpoint, command, state, or artifact exists;
    - at least one caller, callee, registration, route, or sibling precedent
      supports the claimed flow.
-5. Write non-trivial findings to `.changes/<change>/research.md` or the
-   repository's equivalent research artifact.
+5. Record non-trivial findings in `.changes/<change>/plan.md` (under
+   `## Approach`) or return them in the scout output for `change-planner`.
 6. Pass only verified entry points, boundaries, precedents, unknowns, and risks
    to `change-planner`.
 
@@ -64,7 +65,7 @@ than a final design:
 - external research needs only when the decision depends on public APIs,
   libraries, standards, or other non-repository facts.
 
-The owning design process selects the approach. Use `grill-with-docs` later if
+The owning design process selects the approach. Use `grill` (`docs` mode) later if
 the selected approach needs pressure testing before implementation.
 
 ## Output Template
@@ -90,11 +91,11 @@ that policy is enforced."
 
 Good scout:
 
-- reads current requirements and terminology first,
+- reads current `plan.md`, active `DR-*`, and rules first,
 - finds the command/API entry point and config parser,
 - verifies the manager or service that enforces policy,
 - identifies one sibling policy validation precedent,
-- records the boundary and open questions in `research.md`.
+- records the boundary and open questions for `.changes/<change>/plan.md`.
 
 Bad scout:
 

@@ -1,6 +1,6 @@
 {
   "name": "@catwithoutear/agent-harness-core",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "clients": {
     "codex": {
       "targets": {
@@ -63,6 +63,93 @@
         "subagents": true,
         "config": true
       }
+    },
+    "dsh": {
+      "targets": {
+        "project": {
+          "skills": [
+            ".agents/skills/<runtimeName>/"
+          ],
+          "config": [
+            ".agents/"
+          ]
+        },
+        "global": {
+          "skills": [
+            "~/.agents/skills/<runtimeName>/"
+          ],
+          "config": [
+            "~/.agents/"
+          ]
+        }
+      },
+      "capabilities": {
+        "skills": true,
+        "subagents": false,
+        "config": true
+      }
+    },
+    "pi": {
+      "targets": {
+        "project": {
+          "skills": [
+            ".agents/skills/<runtimeName>/"
+          ],
+          "agents": [
+            ".pi/agents/<runtimeName>.md"
+          ],
+          "config": [
+            ".pi/"
+          ]
+        },
+        "global": {
+          "skills": [
+            "~/.agents/skills/<runtimeName>/"
+          ],
+          "agents": [
+            "~/.pi/agent/agents/<runtimeName>.md"
+          ],
+          "config": [
+            "~/.pi/agent/"
+          ]
+        }
+      },
+      "capabilities": {
+        "skills": true,
+        "subagents": true,
+        "config": true
+      }
+    },
+    "omp": {
+      "targets": {
+        "project": {
+          "skills": [
+            ".agents/skills/<runtimeName>/"
+          ],
+          "agents": [
+            ".omp/agents/<runtimeName>.md"
+          ],
+          "config": [
+            ".omp/"
+          ]
+        },
+        "global": {
+          "skills": [
+            "~/.agents/skills/<runtimeName>/"
+          ],
+          "agents": [
+            "~/.omp/agent/agents/<runtimeName>.md"
+          ],
+          "config": [
+            "~/.omp/agent/"
+          ]
+        }
+      },
+      "capabilities": {
+        "skills": true,
+        "subagents": true,
+        "config": true
+      }
     }
   },
   "sharedTargets": {
@@ -88,7 +175,10 @@
         "description": "Loop contract for recurring agent workflows.",
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -99,7 +189,10 @@
         "selfOnly": true,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       }
     ],
@@ -111,25 +204,12 @@
         "source": "skills/entry/ask-harness",
         "runtimeName": "ask-harness",
         "description": "Use when choosing a harness skill, agent role, client projection, core-vs-overlay path, or manifest route for agent workflow work.",
-        "triggers": [
-          "which harness skill",
-          "ask harness",
-          "skill routing",
-          "core vs overlay",
-          "client projection route"
-        ],
-        "negativeTriggers": [
-          "project domain implementation without harness routing question",
-          "direct code task with an obvious owner"
-        ],
-        "requires": [
-          "harness.manifest.json or .harness/core/harness.manifest.json when available",
-          ".harness/projection-state.json when checking installed assets"
-        ],
-        "priority": 100,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -139,28 +219,12 @@
         "source": "skills/workflow/clarify",
         "runtimeName": "clarify",
         "description": "Use when explicitly asked to clarify or rewrite an instruction, or when material ambiguity, conflicting constraints, unresolved references, missing critical context, or an unclear action boundary blocks safe execution.",
-        "triggers": [
-          "clarify this instruction",
-          "rewrite this prompt",
-          "完善提示词",
-          "优化任务说明",
-          "澄清需求",
-          "conflicting constraints",
-          "unclear action boundary"
-        ],
-        "negativeTriggers": [
-          "clear executable instruction",
-          "ordinary analysis request with a named target",
-          "ordinary modification request with explicit scope"
-        ],
-        "requires": [
-          "current user instruction",
-          "relevant conversation and repository context when available"
-        ],
-        "priority": 95,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -170,28 +234,12 @@
         "source": "skills/workflow/stacked-branch-workflow",
         "runtimeName": "stacked-branch-workflow",
         "description": "Use when planning, splitting, inspecting, rebasing, cascading, merging, or force-pushing stacked branches, stacked MR/PR chains, dependent branches, or large changes needing reviewable branch boundaries.",
-        "triggers": [
-          "stacked branches",
-          "branch stack",
-          "stacked MR",
-          "stacked PR",
-          "dependent branches",
-          "cascade rebase",
-          "force push stack"
-        ],
-        "negativeTriggers": [
-          "single trivial commit",
-          "code correctness review",
-          "repository validation policy"
-        ],
-        "requires": [
-          "current git status",
-          "base branch and remote state before mutating refs"
-        ],
-        "priority": 80,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -201,93 +249,28 @@
         "source": "skills/workflow/workflow-packaging-auditor",
         "runtimeName": "workflow-packaging-auditor",
         "description": "Use when auditing recent work history to identify repeated workflows worth packaging as skills, custom subagents, hooks, scripts, or automations.",
-        "triggers": [
-          "workflow audit",
-          "repeated manual workflow",
-          "package as skill",
-          "create automation",
-          "custom subagent candidate",
-          "hook candidate"
-        ],
-        "negativeTriggers": [
-          "one-off task with no recurrence evidence",
-          "direct implementation request"
-        ],
-        "requires": [
-          "recent work evidence",
-          "existing skills, agents, hooks, scripts, or automations inventory"
-        ],
-        "priority": 75,
         "enabledByDefault": false,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
-        "id": "grill-with-human",
+        "id": "grill",
         "category": "workflow",
         "audience": "user",
-        "source": "skills/workflow/grill-with-human",
-        "runtimeName": "grill-with-human",
-        "description": "Use when the user wants an interactive grill session for a plan, design, proposal, or decision tree, including prompts like grill me, stress-test my plan, or ask me one question at a time.",
-        "triggers": [
-          "grill me",
-          "grill with human",
-          "stress-test my plan",
-          "ask me one question",
-          "interactive design questioning",
-          "decision tree"
-        ],
-        "negativeTriggers": [
-          "code diff walkthrough",
-          "document polish",
-          "review after implementation"
-        ],
-        "requires": [
-          "plan, design, proposal, or decision under discussion"
-        ],
-        "priority": 85,
+        "source": "skills/workflow/grill",
+        "runtimeName": "grill",
+        "description": "Use when the user asks for an interactive grill session, stress-test of a plan/design against repo evidence, or hunk-by-hunk review of a local diff or commit range.",
         "clients": [
           "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "grill-with-docs",
-        "category": "workflow",
-        "audience": "user",
-        "source": "skills/workflow/grill-with-docs",
-        "runtimeName": "grill-with-docs",
-        "description": "Use when stress-testing a plan, proposal, design, terminology choice, or implementation direction against repository artifacts, specs, memory, and source before coding.",
-        "triggers": [
-          "grill with docs",
-          "stress-test against docs",
-          "challenge draft",
-          "challenge proposal",
-          "challenge design",
-          "challenge detailed design",
-          "challenge plan",
-          "poke holes in planning artifact",
-          "devil's advocate planning artifact",
-          "challenge selected approach before implementation",
-          "terminology decision",
-          "implementation direction",
-          "artifact-backed questioning"
-        ],
-        "negativeTriggers": [
-          "pure document polish",
-          "code review after implementation",
-          "user-only interview with no repository evidence"
-        ],
-        "requires": [
-          "target planning artifact",
-          "repository-owned docs or source evidence"
-        ],
-        "priority": 85,
-        "clients": [
-          "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -297,62 +280,13 @@
         "source": "skills/workflow/novelty-assessment",
         "runtimeName": "novelty-assessment",
         "description": "Use when judging whether a research idea or paper carries a defensible contribution against prior work: novelty challenges, reviewer claims of overlap, related-work framing, and defending or abandoning an innovation claim.",
-        "triggers": [
-          "is my idea novel",
-          "novelty assessment",
-          "closest related work",
-          "prior work overlap",
-          "reviewer says we overlap",
-          "is this worth pursuing",
-          "创新点",
-          "有没有 novelty",
-          "撞车",
-          "论证创新性",
-          "值不值得做"
-        ],
-        "negativeTriggers": [
-          "literature summary without a contribution judgment",
-          "implementation question with no research claim",
-          "wording-only polish of a related work section"
-        ],
-        "requires": [
-          "the candidate idea and its claimed contribution",
-          "access to the closest related work, by search or supplied papers"
-        ],
-        "priority": 80,
         "enabledByDefault": false,
         "clients": [
           "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "change-workspace-operator",
-        "category": "change",
-        "audience": "model",
-        "source": "skills/change/change-workspace-operator",
-        "runtimeName": "change-workspace-operator",
-        "description": "Use when creating, locating, validating, or updating regulated .changes workspaces, terminology.md, task docs, reviews, timelines, or change indexes.",
-        "triggers": [
-          "change workspace",
-          ".changes",
-          "artifact validation",
-          "terminology.md",
-          "review round",
-          "timeline event",
-          "change index"
-        ],
-        "negativeTriggers": [
-          "unregulated notes outside a repository"
-        ],
-        "requires": [
-          "harness-change-doc",
-          "harness-change-validate"
-        ],
-        "priority": 90,
-        "clients": [
-          "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -361,29 +295,13 @@
         "audience": "model",
         "source": "skills/change/change-planner",
         "runtimeName": "change-planner",
-        "description": "Use when turning settled requirements, proposals, designs, specs, or implementation-design artifacts into concrete .changes tasks, task slices, validation steps, and reviewable implementation plans.",
-        "triggers": [
-          "design to tasks",
-          "change plan",
-          "task slicing",
-          "implementation plan",
-          "tasks.md",
-          "validation plan"
-        ],
-        "negativeTriggers": [
-          "creating change docs without planning",
-          "unresolved design",
-          "implementation after tasks are frozen",
-          "creating task documents without authorization"
-        ],
-        "requires": [
-          "settled solution or accepted design",
-          "relevant source and validation target"
-        ],
-        "priority": 85,
+        "description": "Use when turning settled goals, technical notes, or draft plans into v4 .changes plan.md slices, decision records, ambiguity checks, and validation steps.",
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -393,28 +311,12 @@
         "source": "skills/change/architecture-scout",
         "runtimeName": "architecture-scout",
         "description": "Use when mapping unfamiliar repository architecture, locating entry points, tracing cross-module flows, verifying source-backed boundaries, or preparing research evidence before change planning.",
-        "triggers": [
-          "architecture scout",
-          "unfamiliar subsystem",
-          "entry point",
-          "call flow",
-          "ownership boundary",
-          "source-backed research"
-        ],
-        "negativeTriggers": [
-          "small known-file edit",
-          "concrete failure symptom",
-          "solution choice between alternatives"
-        ],
-        "requires": [
-          "active change or explicit no-change reason",
-          "current source checkout",
-          "repository-owned docs or memory when available"
-        ],
-        "priority": 80,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -424,30 +326,12 @@
         "source": "skills/change/diagnose",
         "runtimeName": "diagnose",
         "description": "Use when diagnosing a bug, failed test, production symptom, log anomaly, regression, reproducer gap, or unclear root cause before proposing or editing code.",
-        "triggers": [
-          "diagnose bug",
-          "failed test",
-          "production symptom",
-          "log anomaly",
-          "regression",
-          "root cause",
-          "reproducer gap"
-        ],
-        "negativeTriggers": [
-          "ordinary code review",
-          "broad architecture orientation",
-          "root cause already proven",
-          "validation reporting only"
-        ],
-        "requires": [
-          "observable symptom",
-          "current source checkout",
-          "feedback loop or reason unavailable"
-        ],
-        "priority": 85,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -457,30 +341,12 @@
         "source": "skills/change/prototype-spike",
         "runtimeName": "prototype-spike",
         "description": "Use when a proposal or design has unresolved feasibility risk that needs a bounded experiment, throwaway prototype, API probe, parser trial, or proof of concept before implementation.",
-        "triggers": [
-          "prototype spike",
-          "proof of concept",
-          "feasibility risk",
-          "API probe",
-          "parser trial",
-          "design assumption",
-          "proposal uncertainty"
-        ],
-        "negativeTriggers": [
-          "source reading is sufficient",
-          "normal implementation",
-          "production shortcut",
-          "post-freeze change without replan"
-        ],
-        "requires": [
-          "single spike question",
-          "discard or absorb decision",
-          "timebox or scope"
-        ],
-        "priority": 80,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -490,29 +356,12 @@
         "source": "skills/change/verification-first",
         "runtimeName": "verification-first",
         "description": "Use when choosing, writing, running, or reporting the smallest credible validation loop for a change, including tests, builds, artifact checks, command evidence, or verification gaps.",
-        "triggers": [
-          "verification first",
-          "validation plan",
-          "test selection",
-          "build evidence",
-          "artifact check",
-          "verification gap",
-          "not run"
-        ],
-        "negativeTriggers": [
-          "unknown failure diagnosis",
-          "proof by broad build only",
-          "formatting check as behavior proof"
-        ],
-        "requires": [
-          "change shape",
-          "risk to falsify",
-          "available validation commands or gap reason"
-        ],
-        "priority": 90,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -522,153 +371,57 @@
         "source": "skills/knowledge/memory-context-contract",
         "runtimeName": "memory-context-contract",
         "description": "Use when a project-selected durable knowledge provider, project vocabulary, source-verified context, or context packet requirements may affect a repository task.",
-        "triggers": [
-          "knowledge provider",
-          "context packet",
-          "verified knowledge",
-          "project vocabulary",
-          "durable knowledge",
-          "memory promotion",
-          "context gap"
-        ],
-        "negativeTriggers": [
-          "one-off answer with no repository context"
-        ],
-        "requires": [
-          "repository instructions or explicit provider configuration when available"
-        ],
-        "priority": 80,
         "clients": [
           "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "design-doc-refiner",
-        "category": "knowledge",
-        "audience": "model",
-        "source": "skills/knowledge/design-doc-refiner",
-        "runtimeName": "design-doc-refiner",
-        "description": "Use when turning rough technical notes, issue analysis, or draft designs into solution design documents with clear behavior, boundaries, risks, ambiguities, and validation intent.",
-        "triggers": [
-          "design doc refinement",
-          "solution design refinement",
-          "rough design notes",
-          "design rewrite"
-        ],
-        "negativeTriggers": [
-          "proofreading only",
-          "implementation without design rewrite"
-        ],
-        "requires": [
-          "source notes or draft design",
-          "references/output-contract.md"
-        ],
-        "priority": 80,
-        "clients": [
-          "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
         "id": "design-code-explainer",
         "category": "knowledge",
-        "audience": "model",
+        "audience": "user",
         "source": "skills/knowledge/design-code-explainer",
         "runtimeName": "design-code-explainer",
         "description": "Use when tracing implementation code back to design intent, mapping design decisions to source anchors, producing architecture/layout/I-O traceability, or generating source-grounded Markdown/HTML/PDF handoff reports.",
-        "triggers": [
-          "design-code mapping",
-          "design to code mapping",
-          "code to design traceability",
-          "source-grounded handoff",
-          "implementation handoff",
-          "traceability report",
-          "architecture walkthrough",
-          "HTML report",
-          "PDF report"
-        ],
-        "negativeTriggers": [
-          "code review findings only",
-          "design refinement before implementation"
-        ],
-        "requires": [
-          "design source",
-          "implementation source",
-          "references/report-contract.md for reports"
-        ],
-        "priority": 80,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
         "id": "technical-doc-refinement",
         "category": "knowledge",
-        "audience": "model",
+        "audience": "user",
         "source": "skills/knowledge/technical-doc-refinement",
         "runtimeName": "technical-doc-refinement",
         "description": "Use when refining technical prose, PR/MR descriptions, release notes, runbooks, specs, reports, or architecture notes for clarity, precise terminology, anti-AI tone, and progressive structure.",
-        "triggers": [
-          "technical doc refinement",
-          "PR description",
-          "MR description",
-          "release notes",
-          "runbook",
-          "technical report",
-          "remove AI tone",
-          "precise terminology"
-        ],
-        "negativeTriggers": [
-          "implementation-ready design rewrite",
-          "task decomposition",
-          "non-technical marketing rewrite",
-          "personal voice matching"
-        ],
-        "requires": [
-          "target text or document",
-          "intended audience"
-        ],
-        "priority": 75,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
         "id": "show-me",
         "category": "knowledge",
-        "audience": "model",
+        "audience": "user",
         "source": "skills/knowledge/show-me",
         "runtimeName": "show-me",
         "description": "Use when helping a user understand the current topic visually via the smallest fitting view: pseudocode, call tree, component tree, file tree, Mermaid, diff, or a focused HTML artifact.",
-        "triggers": [
-          "show me",
-          "explain visually",
-          "visualize this",
-          "draw the structure",
-          "diagram this",
-          "make it visual",
-          "show the flow",
-          "understand at a glance",
-          "present the topic visually"
-        ],
-        "negativeTriggers": [
-          "show me the code or diff",
-          "implementation task",
-          "raw Mermaid source or theme rendering",
-          "typed JSON IR authoring",
-          "design-code traceability report"
-        ],
-        "requires": [
-          "conversation topic or repository context to explain",
-          "archify skill when a polished HTML artifact is requested"
-        ],
-        "priority": 80,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -678,58 +431,12 @@
         "source": "skills/review/harness-review",
         "runtimeName": "harness-review",
         "description": "Use when dispatching or running code, diff, design, plan, or re-review passes, or tracking review finding dispositions across revisions.",
-        "triggers": [
-          "harness review",
-          "code review",
-          "design review",
-          "plan review",
-          "diff review",
-          "re-review",
-          "review findings",
-          "finding disposition"
-        ],
-        "negativeTriggers": [
-          "interactive hunk-by-hunk user Q&A",
-          "pure syntax or formatting check without behavioral review"
-        ],
-        "requires": [
-          "review target (diff, commit range, design doc, or plan)",
-          "reviewer role contract (.agents/roles/reviewer.md or ~/.agents/roles/reviewer.md)"
-        ],
-        "priority": 90,
         "clients": [
           "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "grill-with-diff",
-        "category": "workflow",
-        "audience": "user",
-        "source": "skills/workflow/grill-with-diff",
-        "runtimeName": "grill-with-diff",
-        "description": "Use when the user explicitly asks to grill, chunk-review, review each hunk or change, question each change, or step through a local diff or task commit range interactively.",
-        "triggers": [
-          "grill diff",
-          "grill with diff",
-          "grill-diff",
-          "chunk review",
-          "review each hunk",
-          "question each change",
-          "step through the diff"
-        ],
-        "negativeTriggers": [
-          "autonomous review without user Q&A",
-          "format-only or mechanical lint check",
-          "design interview before code exists"
-        ],
-        "requires": [
-          "local git diff or task commit range"
-        ],
-        "priority": 85,
-        "clients": [
-          "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -739,26 +446,13 @@
         "source": "skills/review/skill-judge",
         "runtimeName": "skill-judge",
         "description": "Use when evaluating SKILL.md packages, trigger descriptions, progressive disclosure, bundled resources, validation, or skill quality before migration or release.",
-        "triggers": [
-          "skill judge",
-          "skill quality review",
-          "SKILL.md evaluation",
-          "progressive disclosure",
-          "skill migration readiness"
-        ],
-        "negativeTriggers": [
-          "ordinary skill authoring",
-          "subagent prompt review"
-        ],
-        "requires": [
-          "target skill directory",
-          "references/rubric.md"
-        ],
-        "priority": 75,
         "enabledByDefault": false,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -768,24 +462,13 @@
         "source": "skills/review/skill-authoring-governance",
         "runtimeName": "skill-authoring-governance",
         "description": "Use when creating, editing, auditing, packaging, or routing harness skills and their manifest metadata.",
-        "triggers": [
-          "create skill",
-          "update skill",
-          "skill manifest",
-          "skill routing"
-        ],
-        "negativeTriggers": [
-          "ordinary code change without skill edits"
-        ],
-        "requires": [
-          "target skill directory",
-          "harness.manifest.json when packaged"
-        ],
-        "priority": 70,
         "enabledByDefault": false,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -795,26 +478,13 @@
         "source": "skills/review/subagent-projection-review",
         "runtimeName": "subagent-projection-review",
         "description": "Use when reviewing canonical subagent roles, client projections, authority boundaries, packet contracts, or projection metadata drift.",
-        "triggers": [
-          "subagent projection",
-          "agent role",
-          "client projection",
-          "authority boundary",
-          "packet contract",
-          "metadata drift"
-        ],
-        "negativeTriggers": [
-          "task delegation with no prompt changes"
-        ],
-        "requires": [
-          "canonical role source",
-          "rendered client projection when available"
-        ],
-        "priority": 70,
         "enabledByDefault": false,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -824,27 +494,13 @@
         "source": "skills/review/subagent-judge",
         "runtimeName": "subagent-judge",
         "description": "Use when evaluating custom subagent prompt quality, role clarity, dispatch fit, authority boundaries, output contracts, validation behavior, or cross-client projections.",
-        "triggers": [
-          "subagent judge",
-          "agent prompt review",
-          "authority boundary",
-          "cross-client projection",
-          "output contract",
-          "dispatch fit"
-        ],
-        "negativeTriggers": [
-          "ordinary task delegation",
-          "code review without agent prompt changes"
-        ],
-        "requires": [
-          "target subagent prompt",
-          "references/rubric.md"
-        ],
-        "priority": 70,
         "enabledByDefault": false,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -854,58 +510,27 @@
         "source": "skills/operations/handoff-checkpoint",
         "runtimeName": "handoff-checkpoint",
         "description": "Use when continuing work later, compacting context, handing work to another agent, or recording current state before stopping.",
-        "triggers": [
-          "handoff",
-          "checkpoint",
-          "continue later",
-          "context compact",
-          "pre-compact",
-          "resume work"
-        ],
-        "negativeTriggers": [
-          "final answer with no continuation"
-        ],
-        "requires": [
-          "current git status",
-          "validation evidence",
-          "remaining task list"
-        ],
-        "priority": 70,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
         "id": "harness-deploy",
         "category": "operations",
-        "audience": "model",
+        "audience": "user",
         "source": "skills/operations/harness-deploy",
         "runtimeName": "harness-deploy",
         "description": "Use when installing, updating, or migrating Harness skills, agent roles, or client projections into user-global or project locations.",
-        "triggers": [
-          "deploy harness",
-          "minimal harness deployment",
-          "update harness skills or agents",
-          "migrate harness projections",
-          "部署 Harness",
-          "最简部署",
-          "部署时避免重复技能或智能体"
-        ],
-        "negativeTriggers": [
-          "application release or service rollout without harness assets",
-          "skill inventory or cleanup report without deployment",
-          "creating a skill without deployment"
-        ],
-        "requires": [
-          "canonical Core manifest and any project-owned deployment procedure",
-          "requested clients, scope, targets and assets",
-          "current loaded roots, projection state and existing definitions"
-        ],
-        "priority": 75,
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -914,763 +539,32 @@
         "audience": "model",
         "source": "skills/operations/skill-cleaner",
         "runtimeName": "skill-cleaner",
-        "description": "Use when auditing Codex, Hermes, OpenCode, or OMP skills for loaded roots, duplicates, unused skills, prompt-budget cost, compact descriptions, or cleanup candidates.",
-        "triggers": [
-          "skill audit",
-          "duplicate skills",
-          "unused skills",
-          "prompt budget",
-          "cleanup candidates",
-          "skill roots"
-        ],
-        "negativeTriggers": [
-          "ordinary skill authoring",
-          "deleting skills without user approval"
-        ],
-        "requires": [
-          "python3",
-          "skills roots or client config paths"
-        ],
-        "priority": 70,
+        "description": "Use when auditing Codex, Pi, or OMP skills for loaded roots, duplicates, unused skills, prompt-budget cost, compact descriptions, or cleanup candidates.",
         "enabledByDefault": false,
         "clients": [
           "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "agent-browser",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/agent-browser",
-        "runtimeName": "agent-browser",
-        "description": "Use when automating browser interactions, snapshots, screenshots, forms, login flows, web app checks, or page data extraction with agent-browser CLI.",
-        "triggers": [
-          "browser automation",
-          "take screenshot",
-          "fill form",
-          "click button",
-          "scrape page",
-          "test web app"
-        ],
-        "negativeTriggers": [
-          "static HTML editing",
-          "API-only request"
-        ],
-        "requires": [
-          "agent-browser CLI or npx access"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "api-documentation-generator",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/api-documentation-generator",
-        "runtimeName": "api-documentation-generator",
-        "description": "Use when generating or refreshing API documentation from code, including endpoints, parameters, examples, auth, errors, and usage guidance.",
-        "triggers": [
-          "API documentation",
-          "document endpoints",
-          "OpenAPI docs",
-          "REST docs",
-          "GraphQL docs"
-        ],
-        "negativeTriggers": [
-          "general prose polish",
-          "design doc review only"
-        ],
-        "requires": [
-          "API source files or route definitions"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "archify",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/archify",
-        "runtimeName": "archify",
-        "description": "Use when creating polished, validated architecture, workflow, sequence, data-flow, or lifecycle/state diagrams as explorable standalone HTML, or when converting pasted Mermaid input or repository evidence into such an artifact.",
-        "triggers": [
-          "archify",
-          "validated architecture diagram",
-          "interactive architecture map",
-          "infrastructure or cloud topology diagram",
-          "service or deployment topology",
-          "workflow diagram",
-          "API sequence or request lifecycle diagram",
-          "data flow, pipeline, or lineage diagram",
-          "state machine or lifecycle diagram",
-          "convert Mermaid to interactive HTML diagram",
-          "architecture delta compare"
-        ],
-        "negativeTriggers": [
-          "raw Mermaid source or Mermaid theme rendering",
-          "simple inline ASCII or code-shape sketch",
-          "non-diagram prose"
-        ],
-        "requires": [
-          "Node.js >= 18 to run bundled bin/archify.mjs",
-          "typed JSON IR intent, Mermaid input, or system description",
-          "repository evidence when the diagram must reflect real code",
-          "Chrome/Chromium only for optional visual-check captures"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "architecture-diagram",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/architecture-diagram",
-        "runtimeName": "architecture-diagram",
-        "description": "Use when creating standalone dark-themed HTML/SVG architecture, cloud, infrastructure, service-mesh, or deployment diagrams.",
-        "triggers": [
-          "architecture diagram HTML",
-          "dark-themed SVG architecture diagram",
-          "cloud infrastructure SVG",
-          "service mesh HTML diagram"
-        ],
-        "negativeTriggers": [
-          "validated interactive JSON-IR diagram",
-          "raw Mermaid source",
-          "inline chat ASCII or diff sketch"
-        ],
-        "requires": [
-          "system components, boundaries, and connection details"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "context7-auto-research",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/context7-auto-research",
-        "runtimeName": "context7-auto-research",
-        "description": "Use when fetching current library or framework documentation through Context7-style research before answering API or setup questions.",
-        "triggers": [
-          "latest library docs",
-          "framework documentation",
-          "Context7",
-          "API reference lookup"
-        ],
-        "negativeTriggers": [
-          "stable local source lookup",
-          "no external docs needed"
-        ],
-        "requires": [
-          "Context7 access or equivalent documentation source"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "cpp-good-taste",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/cpp-good-taste",
-        "runtimeName": "cpp-good-taste",
-        "description": "Use when reviewing C++ design taste, data shape, ownership, lifetime, API boundaries, error model, dependencies, and maintainability.",
-        "triggers": [
-          "C++ good taste",
-          "C++ design review",
-          "ownership review",
-          "lifetime review",
-          "maintainability review"
-        ],
-        "negativeTriggers": [
-          "syntax-only review",
-          "single-line mechanical change"
-        ],
-        "requires": [
-          "C++ diff, file, class, or module to review"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "defuddle",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/defuddle",
-        "runtimeName": "defuddle",
-        "description": "Use when extracting clean Markdown or metadata from web pages with Defuddle CLI to reduce clutter before reading or analysis.",
-        "triggers": [
-          "extract web page",
-          "clean markdown from URL",
-          "defuddle",
-          "read article",
-          "parse webpage"
-        ],
-        "negativeTriggers": [
-          "repository file read",
-          "single known local file"
-        ],
-        "requires": [
-          "defuddle CLI or npx access"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "docx",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/docx",
-        "runtimeName": "docx",
-        "description": "Use when creating, reading, redlining, commenting, or editing DOCX documents while preserving tracked changes and OOXML structure.",
-        "triggers": [
-          "docx",
-          "Word document",
-          "tracked changes",
-          "redline document",
-          "document comments"
-        ],
-        "negativeTriggers": [
-          "plain Markdown edit",
-          "PDF-only task"
-        ],
-        "requires": [
-          "document file or requested DOCX output"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "environment-profile-vault",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/environment-profile-vault",
-        "runtimeName": "environment-profile-vault",
-        "description": "Use when local environment credentials must be saved with a purpose, listed or selected for a task, updated, deleted, or injected into an automation command.",
-        "triggers": [
-          "environment profile",
-          "store test environment credentials",
-          "local test environment credentials",
-          "update environment profile",
-          "reuse environment login",
-          "describe saved credentials",
-          "choose credentials for a task",
-          "list environment profile descriptions",
-          "run with saved environment",
-          "noninteractive profile upsert"
-        ],
-        "negativeTriggers": [
-          "cloud secret manager",
-          "team-shared secret system",
-          "return password in chat",
-          "automatic remote deployment"
-        ],
-        "requires": [
-          "a writable local private profile directory",
-          "environment variables only when using noninteractive upsert",
-          "trusted direct executable when running a profile"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "find-skills",
-        "category": "third-party",
-        "audience": "user",
-        "source": "skills/third-party/find-skills",
-        "runtimeName": "find-skills",
-        "description": "Use when the user wants to discover, compare, or install skills for a capability that may already exist.",
-        "triggers": [
-          "find a skill",
-          "skill for",
-          "install skill",
-          "is there a skill"
-        ],
-        "negativeTriggers": [
-          "known local skill already selected",
-          "ordinary implementation request"
-        ],
-        "requires": [
-          "skill registry, repository URL, or installable skill source"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "glab",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/glab",
-        "runtimeName": "glab",
-        "description": "Use when interacting with GitLab resources through glab, including merge requests, issues, CI pipelines, repos, and API operations.",
-        "triggers": [
-          "glab",
-          "GitLab MR",
-          "GitLab issue",
-          "GitLab pipeline",
-          "merge request",
-          "CI job"
-        ],
-        "negativeTriggers": [
-          "local git-only workflow",
-          "non-GitLab repository"
-        ],
-        "requires": [
-          "glab CLI",
-          "GitLab authentication when needed"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "glab-mr-description",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/glab-mr-description",
-        "runtimeName": "glab-mr-description",
-        "description": "Use when drafting, simplifying, or updating a GitLab MR description from its changes, actual test evidence, shared-library impact, and stacked MR relationships.",
-        "triggers": [
-          "MR description",
-          "merge request description",
-          "update MR summary",
-          "stacked MR description"
-        ],
-        "negativeTriggers": [
-          "post inline MR review comment",
-          "read-only MR status check"
-        ],
-        "requires": [
-          "glab skill for reading or updating remote MR descriptions"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "glab-mr-discuss",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/glab-mr-discuss",
-        "runtimeName": "glab-mr-discuss",
-        "description": "Use when posting GitLab MR discussions, inline diff notes, multi-line comments, or suggestion blocks through glab API.",
-        "triggers": [
-          "post MR comment",
-          "inline review note",
-          "GitLab suggestion",
-          "add discussion",
-          "MR discussion"
-        ],
-        "negativeTriggers": [
-          "read-only MR review",
-          "top-level summary only"
-        ],
-        "requires": [
-          "glab skill",
-          "MR id",
-          "project path",
-          "diff refs for inline notes"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "markitdown",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/markitdown",
-        "runtimeName": "markitdown",
-        "description": "Use when converting office files, PDFs, images, audio, archives, HTML, CSV, JSON, XML, or URLs into Markdown with MarkItDown.",
-        "triggers": [
-          "convert to markdown",
-          "markitdown",
-          "extract document text",
-          "convert office file"
-        ],
-        "negativeTriggers": [
-          "manual prose rewrite",
-          "already plain text input"
-        ],
-        "requires": [
-          "markitdown package or CLI",
-          "input file or URL"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "mermaid-diagrams",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/mermaid-diagrams",
-        "runtimeName": "mermaid-diagrams",
-        "description": "Use when creating, editing, or rendering Mermaid diagrams, including flowcharts, sequence, class, ERD, C4, state, Gantt, and SVG/ASCII output.",
-        "triggers": [
-          "Mermaid diagram",
-          "render mermaid",
-          "sequence diagram",
-          "class diagram",
-          "flowchart",
-          "ERD",
-          "C4 diagram"
-        ],
-        "negativeTriggers": [
-          "bitmap image generation",
-          "non-diagram prose"
-        ],
-        "requires": [
-          "diagram intent, Mermaid source, or system relationship data"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "obsidian-bases",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/obsidian-bases",
-        "runtimeName": "obsidian-bases",
-        "description": "Use when creating or editing Obsidian Bases files with views, filters, formulas, summaries, table views, or card views.",
-        "triggers": [
-          "Obsidian Bases",
-          ".base file",
-          "Bases table view",
-          "Bases card view"
-        ],
-        "negativeTriggers": [
-          "ordinary Markdown outside Obsidian",
-          "spreadsheet task"
-        ],
-        "requires": [
-          "Obsidian vault or .base file context"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "obsidian-cli",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/obsidian-cli",
-        "runtimeName": "obsidian-cli",
-        "description": "Use when operating an Obsidian vault through CLI commands, including notes, tasks, search, properties, plugins, themes, and screenshots.",
-        "triggers": [
-          "Obsidian CLI",
-          "vault search",
-          "Obsidian plugin",
-          "Obsidian task",
-          "Obsidian screenshot"
-        ],
-        "negativeTriggers": [
-          "generic Markdown edit with no vault semantics"
-        ],
-        "requires": [
-          "Obsidian CLI and vault path"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "obsidian-markdown",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/obsidian-markdown",
-        "runtimeName": "obsidian-markdown",
-        "description": "Use when writing or editing Obsidian-flavored Markdown with wikilinks, embeds, callouts, properties, tags, or vault links.",
-        "triggers": [
-          "Obsidian Markdown",
-          "wikilinks",
-          "callouts",
-          "frontmatter properties",
-          "vault notes"
-        ],
-        "negativeTriggers": [
-          "standard Markdown only",
-          "non-Obsidian documentation"
-        ],
-        "requires": [
-          "Obsidian note or vault conventions"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "pdf",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/pdf",
-        "runtimeName": "pdf",
-        "description": "Use when extracting, creating, merging, splitting, annotating, analyzing, or filling PDF files and forms programmatically.",
-        "triggers": [
-          "PDF processing",
-          "fill PDF form",
-          "extract PDF text",
-          "merge PDFs",
-          "split PDF",
-          "PDF table"
-        ],
-        "negativeTriggers": [
-          "DOCX-only task",
-          "plain image editing"
-        ],
-        "requires": [
-          "PDF file or requested PDF output"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "pptx",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/pptx",
-        "runtimeName": "pptx",
-        "description": "Use when creating, reading, modifying, analyzing, or rendering PowerPoint PPTX presentations, layouts, comments, notes, or slide assets.",
-        "triggers": [
-          "pptx",
-          "PowerPoint",
-          "presentation slides",
-          "speaker notes",
-          "slide layout"
-        ],
-        "negativeTriggers": [
-          "HTML presentation only",
-          "DOCX-only task"
-        ],
-        "requires": [
-          "presentation file or requested PPTX output"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "pve-vm-operations",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/pve-vm-operations",
-        "runtimeName": "pve-vm-operations",
-        "description": "Use when listing, inspecting, creating, updating, deleting, or changing the power state of QEMU virtual machines through the Proxmox VE REST API.",
-        "triggers": [
-          "Proxmox VE",
-          "PVE virtual machine",
-          "PVE VM CRUD",
-          "QEMU VM power state",
-          "PVE REST API"
-        ],
-        "negativeTriggers": [
-          "VMware-only operation",
-          "LXC container operation",
-          "PVE cluster or storage administration",
-          "virtualization migration planning only"
-        ],
-        "requires": [
-          "Python 3",
-          "PVE endpoint and environment profile or API token for authenticated calls",
-          "environment-profile-vault skill for saved-profile injection (optional when PVE_* environment variables are already injected)",
-          "explicit confirmation immediately before a live mutation"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "redmine",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/redmine",
-        "runtimeName": "redmine",
-        "description": "Use when querying or updating Redmine issues, wiki pages, time entries, custom fields, relations, attachments, or project trackers. Also triggers on 工单、缺陷、任务、bug、ticket、tracker, or issue.",
-        "triggers": [
-          "Redmine",
-          "issue tracker",
-          "ticket",
-          "wiki page",
-          "time entry",
-          "custom field"
-        ],
-        "negativeTriggers": [
-          "GitLab issue only",
-          "local TODO list"
-        ],
-        "requires": [
-          "Redmine API URL and API key when making requests"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "repomix-explorer",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/repomix-explorer",
-        "runtimeName": "repomix-explorer",
-        "description": "Use when exploring an unfamiliar local or remote GitHub repository at a high level with Repomix CLI (overview, pattern discovery, metrics). Do not use for targeted edits, single-symbol lookups, or local builds/tests.",
-        "triggers": [
-          "analyze repo",
-          "repository structure",
-          "explore GitHub repo",
-          "repomix",
-          "codebase metrics"
-        ],
-        "negativeTriggers": [
-          "targeted code edit",
-          "single-symbol lookup in local repo",
-          "running tests or builds"
-        ],
-        "requires": [
-          "repomix CLI (or npx repomix)"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "teach",
-        "category": "third-party",
-        "audience": "user",
-        "source": "skills/third-party/teach",
-        "runtimeName": "teach",
-        "description": "Use when the user asks to learn a topic through a persistent teaching workspace with missions, lessons, resources, and learning records.",
-        "triggers": [
-          "teach me",
-          "learn about",
-          "lesson workspace",
-          "learning record",
-          "mission-based learning"
-        ],
-        "negativeTriggers": [
-          "one-off explanation",
-          "ordinary documentation generation"
-        ],
-        "requires": [
-          "teaching workspace or permission to create one"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "xlsx",
-        "category": "third-party",
-        "audience": "model",
-        "source": "skills/third-party/xlsx",
-        "runtimeName": "xlsx",
-        "description": "Use when creating, editing, analyzing, formatting, visualizing, or recalculating spreadsheets such as XLSX, XLSM, CSV, or TSV files.",
-        "triggers": [
-          "xlsx",
-          "spreadsheet",
-          "Excel",
-          "CSV analysis",
-          "recalculate formulas",
-          "financial model"
-        ],
-        "negativeTriggers": [
-          "plain Markdown table only",
-          "PDF-only task"
-        ],
-        "requires": [
-          "spreadsheet file or requested spreadsheet output"
-        ],
-        "priority": 30,
-        "enabledByDefault": false,
-        "clients": [
-          "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       }
     ],
     "agents": [
+      {
+        "id": "explorer",
+        "source": "agents/explorer.md",
+        "runtimeName": "explorer",
+        "writable": false,
+        "description": "Use when a task needs read-only source mapping, symbol or call-chain tracing, log or trace summarization, or $TMPDIR falsification probes.",
+        "clients": [
+          "codex",
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
+        ]
+      },
       {
         "id": "reviewer",
         "source": "agents/reviewer.md",
@@ -1679,7 +573,10 @@
         "description": "Use when a diff, commit range, design, plan, or re-review needs read-only, adversarial, evidence-first review.",
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -1690,42 +587,26 @@
         "description": "Use when an approved context packet assigns one bounded implementation slice or scoped fix with explicit scope and validation.",
         "clients": [
           "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       }
     ],
     "templates": [
       {
-        "id": "change-workspace-readme",
+        "id": "change-plan",
         "kind": "change",
-        "source": "templates/changes/README.md",
-        "target": ".changes/templates/README.md",
-        "description": "Generic change workspace index template.",
+        "source": "templates/changes/plan.md",
+        "target": ".changes/templates/plan.md",
+        "description": "Change implementation plan template.",
         "clients": [
           "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "change-capability-spec",
-        "kind": "change",
-        "source": "templates/changes/specs/capability-template.md",
-        "target": ".changes/templates/specs/capability-template.md",
-        "description": "Capability delta specification with acceptance ids and declared evidence.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "objective-requirements",
-        "kind": "change",
-        "source": "templates/changes/objective-requirements.md",
-        "target": ".changes/templates/objective-requirements.md",
-        "description": "Requirements artifact with a derived work ledger for long-running objectives.",
-        "clients": [
-          "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       },
       {
@@ -1736,95 +617,10 @@
         "description": "Decision record with options, criteria, evidence, and revisit trigger.",
         "clients": [
           "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-readme",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/README.md",
-        "target": ".changes/templates/implementation-design/README.md",
-        "description": "Detailed implementation design index template.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-problem",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/01-problem.md",
-        "target": ".changes/templates/implementation-design/01-problem.md",
-        "description": "Implementation design problem and boundary template.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-code-topology",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/02-code-topology.md",
-        "target": ".changes/templates/implementation-design/02-code-topology.md",
-        "description": "Implementation design subsystem and module topology template.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-class-design",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/03-class-design.md",
-        "target": ".changes/templates/implementation-design/03-class-design.md",
-        "description": "Implementation design class and interface template.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-runtime-flow",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/04-runtime-flow.md",
-        "target": ".changes/templates/implementation-design/04-runtime-flow.md",
-        "description": "Implementation design runtime flow template.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-error-model",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/05-error-model.md",
-        "target": ".changes/templates/implementation-design/05-error-model.md",
-        "description": "Implementation design error model template.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-plan",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/06-implementation-plan.md",
-        "target": ".changes/templates/implementation-design/06-implementation-plan.md",
-        "description": "Implementation design plan and traceability template.",
-        "clients": [
-          "codex",
-          "antigravity"
-        ]
-      },
-      {
-        "id": "implementation-design-constraints",
-        "kind": "change",
-        "source": "templates/changes/implementation-design/07-constraints.md",
-        "target": ".changes/templates/implementation-design/07-constraints.md",
-        "description": "Implementation design constraints and self-check template.",
-        "clients": [
-          "codex",
-          "antigravity"
+          "antigravity",
+          "dsh",
+          "pi",
+          "omp"
         ]
       }
     ]

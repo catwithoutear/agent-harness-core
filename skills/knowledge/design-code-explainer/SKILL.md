@@ -1,6 +1,7 @@
 ---
 name: design-code-explainer
 description: Use when tracing implementation code back to design intent, mapping design decisions to source anchors, producing architecture/layout/I-O traceability, or generating source-grounded Markdown/HTML/PDF handoff reports.
+disable-model-invocation: true
 ---
 
 # Design Code Explainer
@@ -144,8 +145,8 @@ Bad report block:
 
 ## Related Skills
 
-- Use `design-doc-refiner` before implementation when the design is too rough
-  to implement.
+- Use `change-planner` before implementation when the plan, ambiguities, or
+  solution options still need settling in `.changes/<change>/plan.md`.
 - Use `show-me` when the user wants the smallest visual form in chat or
   Markdown for the current topic.
 - Use `archify` (opt-in) when a polished, validated, standalone interactive

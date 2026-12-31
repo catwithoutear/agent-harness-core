@@ -10,8 +10,8 @@ implementation is safe. If validation did not run, say so and record the gap.
 
 ## Core Rule
 
-Validation is part of the plan, not a final decoration. Every task slice should
-know what evidence would prove it and how to report missing evidence honestly.
+Validation is part of the plan, not a final decoration. Every slice must state
+what evidence proves it and report any missing evidence honestly.
 
 ## Boundaries
 
@@ -29,29 +29,28 @@ proof unless that is the whole change surface.
 
 ## Feedback Loop Selection
 
-Choose among the following by the property to establish; this is not a required
-sequence. Respect task and project restrictions on execution, including
-review-only prohibitions on builds, tests, lint or CI. A prohibited or unneeded
-command is not by itself incomplete review. Prefer the narrowest credible loop:
+Choose by the property to establish; this is not a fixed sequence. Respect
+review-only prohibitions on builds, tests, lint, or CI—a prohibited check is
+not incomplete review. Prefer the narrowest credible loop:
 
-1. artifact/schema validation for `.changes`, specs, generated docs, or package
-   manifests;
-2. formatting/static sanity checks;
+1. artifact/schema validation (`.changes`, generated docs, package manifests);
+2. formatting or static checks;
 3. focused unit tests or direct command checks;
 4. integration or API scenario;
-5. end-to-end or remote/product scenario only when lower-level evidence cannot
-   cover the behavior;
-6. source reasoning when it can establish the specific claim; name any runtime
-   behavior it does not establish.
+5. end-to-end or remote/product scenario when lower levels cannot cover it;
+6. source reasoning (`partial (source-only)` max for executable behavior;
+   never claim `verified` from source reading, and name the confirming runtime
+   check).
 
-Do not run tests before the relevant build or generated artifact exists. If a
-pre-existing build or fixture is reused, record that assumption.
+Do not run tests before the relevant build or generated artifact exists; record
+any reused pre-existing build or fixture.
 
 When selecting, writing, or assessing a behavior, regression, or fault-path
-check, including a deliberate perturbation of its target or input, read
-[test-design.md](references/test-design.md). It covers test boundaries,
-independent expected results, substitutions, and regression closure;
-`diagnose` owns causal investigation. Artifact-only checks do not need it.
+check, read [test-design.md](references/test-design.md) for test boundaries,
+dual-edit mutation checks, live surface checks (`Launch -> Doctor -> Drive ->
+Evidence -> Teardown`), `covered_paths + sync_commit`, substitutions, and
+regression closure (`diagnose` owns causal investigation). Artifact-only checks
+do not need it.
 
 ## Validation Fidelity
 
@@ -152,17 +151,17 @@ If an item cannot be answered, report the gap instead of the claim.
 - Feed validation targets into `change-planner` task slices.
 - Feed executed evidence into `harness-review`.
 - Re-run after implementation fixes or review-driven replanning.
-- Use `change-workspace-operator` for artifact validation commands in
-  repositories that provide regulated change tooling.
+- Use `harness-change-validate` directly for v4 `.changes` workspace checks
+  (`plan.md`, `decisions/DR-*.md`, `reviews/R<nn>-<slug>.md`).
 
 ## Example Validation Record
 
 ```text
 Validation:
-- harness-change-validate --repo-root . --change change-123: verified (exact)
+- harness-change-validate --change change-123 --json: verified (exact)
 - unit test for parser preserving unknown fields: verified (equivalent)
 - API compatibility scenario: not run (remote-only; requires deployed service)
-- source review of rollback path: partial / approximate (confirms branch path, not runtime behavior)
+- source review of rollback path: partial (source-only; confirms branch path, not runtime behavior)
 ```
 
 ## Common Mistakes

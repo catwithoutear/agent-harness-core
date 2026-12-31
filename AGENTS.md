@@ -9,7 +9,7 @@ project-agnostic and reusable across target repositories.
   capability contract.
 - Treat `agents/`, `skills/`, `rules/`, `templates/`, `lib/`, and `schemas/` as
   source.
-- Treat `.agents/`, `.codex/`, `.changes/templates/`, `.rules/`, and
+- Treat `.agents/`, `.codex/`, `.omp/`, `.pi/`, `.changes/templates/`, `.rules/`, and
   `.harness/` as projected runtime output when they exist. Do not hand-edit
   projected files.
 - For non-trivial work, use the evidence-gated workflow: observe, gather
@@ -35,8 +35,9 @@ reference it by path instead of restating it.
 | Routing and boundaries | `AGENTS.md` |
 | User-facing usage | `README.md` |
 
-Projected runtime output (`.rules/`, `.agents/`, `.codex/`, `.harness/`, and the
-other client roots) mirrors its source and is never the owner.
+Projected runtime output (`.rules/`, `.agents/`, `.codex/`, `.omp/`, `.pi/`,
+`.harness/`, and the other client roots) mirrors its source and is never the
+owner.
 
 ## Boundaries
 
@@ -48,9 +49,11 @@ other client roots) mirrors its source and is never the owner.
   select, install, name, configure, or grant write authority to a provider.
 - Do not rely on native client recursive discovery. Source skills may be
   categorized, but runtime skill projection must remain flat.
-- Keep third-party utility skills under `skills/third-party/`, mark them
-  `enabledByDefault: false` in `harness.manifest.json`, and project them only
-  through `--skills`, `--skill-categories third-party`, or
+- Keep optional utility/infrastructure skills in an external skill pack (such as
+  `@catwithoutear/agent-harness-skills`), not in Core; project selected pack
+  skills via `--skill-pack` and `--pack-skills` (or `--skills`).
+- Keep `meta` skills `enabledByDefault: false` in `harness.manifest.json`, and
+  project them only through `--skills`, `--skill-categories meta`, or
   `--include-optional-skills`.
 - Do not add compatibility aliases for removed command names unless an approved
   design explicitly changes that boundary.
@@ -61,13 +64,9 @@ other client roots) mirrors its source and is never the owner.
   projection expectations in the same change.
 - When editing a projected runtime file, stop and edit the corresponding source
   file instead.
-- Use `harness-change-doc` and `harness-change-validate` for regulated change
-  workspace state when a task needs durable planning, review, or handoff
-  records.
-- When the implementation-design trigger rule applies, use `harness-change-doc
-  add-implementation-design` to create the standard topology pack. Keep
-  `Subsystem` for capability/runtime boundaries and `Module` for code
-  organization boundaries.
+- Use `harness-change-doc` and `harness-change-validate` for v4 change
+  workspace state (`plan.md`, `decisions/DR-*.md`, `reviews/R<nn>-<slug>.md`)
+  when a task needs durable planning, review, or handoff records.
 - Keep README material user-facing and stable. Put detailed procedure in skills,
   rules, or implementation docs.
 - When changing semantic content in `README.md` or `README_CN.md`, check the
@@ -77,29 +76,31 @@ other client roots) mirrors its source and is never the owner.
   punctuation-only, or line-wrap-only edits do not require paired changes unless
   they affect meaning.
 
-## Codex Self-Hosting
+## Self-Hosting Projection
 
-Install this repository's own Codex runtime projection from source assets:
+Install this repository's own runtime projection from source assets across the
+5 supported clients:
 
 ```bash
 node bin/harness-project.js \
   --target . \
-  --clients codex,antigravity \
+  --clients codex,antigravity,dsh,pi,omp \
   --content rules,templates,skills,subagents \
   --conflict overwrite \
   --json
 ```
 
 When working on harness skill/subagent governance in this repo, include
-`--skill-categories meta` (or `--include-optional-skills`) so `meta` skills
-are also projected.
+`--include-optional-skills` so `meta` skills are also projected alongside
+default skills (passing `--skill-categories meta` alone selects only `meta`
+skills).
 
 Verify the projection:
 
 ```bash
 node bin/harness-project.js \
   --target . \
-  --clients codex,antigravity \
+  --clients codex,antigravity,dsh,pi,omp \
   --content rules,templates,skills,subagents \
   --verify --json
 ```
@@ -111,17 +112,18 @@ Run these checks before handoff after changing source assets:
 ```bash
 npm test
 node bin/harness.js manifest --json
+node bin/harness.js worktrees --json
 PROJECTION_TARGET="$(mktemp -d)"
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity --content rules,templates,skills,subagents --conflict overwrite --json
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity --content rules,templates,skills,subagents --verify --json
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity,dsh,pi,omp --content rules,templates,skills,subagents --conflict overwrite --json
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity,dsh,pi,omp --content rules,templates,skills,subagents --verify --json
 rm -rf "$PROJECTION_TARGET"
-STATE_ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/.."
-node bin/harness-change-validate.js --state-root "$STATE_ROOT" --change <change-id> --schema "$PWD/schemas/change-workspace.schema.json"
+node bin/harness-change-validate.js --all-active --schema "$PWD/schemas/change-workspace.schema.json"
 git diff --check
 ```
 
-A clean checkout has no projection to verify, so materialize one first. Local
-validation names the canonical state root and the change being handed off;
-`--all-active` is a clean-checkout/CI check only. See
-[`rules/worktree-branch-policy.md`](rules/worktree-branch-policy.md) for the
-matching sequence and the branch protection runbook.
+A clean checkout has no projection to verify, so materialize one first. In v4,
+`harness-change-validate` resolves worktree-local `.changes/` first (and
+`--change <change-id>` falls back to the git common root if needed), so
+`--all-active` validates active workspaces in the current worktree or clean CI
+checkout. See [`rules/worktree-branch-policy.md`](rules/worktree-branch-policy.md)
+for the matching sequence and the branch protection runbook.

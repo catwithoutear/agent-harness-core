@@ -45,8 +45,10 @@ explicitly authorized.
   `references/example-session-expire.md` only if needed).
 - **Maintenance**: map ancestry and local/remote SHAs first; record pre-rewrite
   parent SHAs before rebase; cascade bottom-up (`--onto`); verify each layer's
-  `<parent>..<branch>` range with `git diff --check`, `git range-diff`, and repo
-  format/static/test checks (not worktree-only diffs).
+  `<parent>..<branch>` range with `git diff --check`, `git range-diff`,
+  `git patch-id --stable` (identical patch-ids + unchanged lower interface
+  allow Verdict inheritance; any drift requires `harness-review` `re-review`),
+  and repo format/static/test checks (not worktree-only diffs).
 - **Push & merge**: use `--force-with-lease` only after fetching remote SHAs and
   inspecting replayed deltas; merge bottom-to-top (`L1 -> rebase L2 -> merge L2`).
 

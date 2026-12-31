@@ -61,13 +61,18 @@ if (all || requested.has("--core-skill-prompt-surface")) {
   await module.run(run);
 }
 
-if (all || requested.has("--environment-profile-vault")) {
-  const module = await import("./test-environment-profile-vault.js");
+if (all || requested.has("--subagents")) {
+  const module = await import("./test-subagents.js");
   await module.run(run);
 }
 
-if (all || requested.has("--subagents")) {
-  const module = await import("./test-subagents.js");
+if (all || requested.has("--worktree-audit")) {
+  const module = await import("./test-worktree-audit.js");
+  await module.run(run);
+}
+
+if (all || requested.has("--docs-consistency")) {
+  const module = await import("./test-docs-consistency.js");
   await module.run(run);
 }
 

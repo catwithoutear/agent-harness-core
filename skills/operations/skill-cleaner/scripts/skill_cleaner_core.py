@@ -32,8 +32,7 @@ from adapters.base import (
     fnv1a,
     jaccard,
 )
-from adapters.hermes import HermesAdapter
-from adapters.opencode import OpenCodeAdapter
+from adapters.pi import PiAdapter
 from adapters.omp import OmpAdapter
 from adapters.codex import CodexAdapter
 
@@ -70,8 +69,7 @@ def get_all_adapters() -> list[AgentAdapter]:
     """返回所有已知适配器实例。"""
     return [
         CodexAdapter(),
-        HermesAdapter(),
-        OpenCodeAdapter(),
+        PiAdapter(),
         OmpAdapter(),
     ]
 

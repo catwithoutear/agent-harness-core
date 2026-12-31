@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Skill Cleaner CLI.
 
-Audits skills across Codex, Hermes, OpenCode, OMP, and explicit extra roots.
+Audits skills across Codex, Pi, OMP, and explicit extra roots.
 """
 
 from __future__ import annotations
@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+
+sys.dont_write_bytecode = True
 
 # 确保模块可导入
 _script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -72,7 +74,7 @@ def main():
         type=str,
         action="append",
         default=[],
-        help="Agent(s) to scan (codex, hermes, opencode, omp). Repeatable. Default: all",
+        help="Agent(s) to scan (codex, pi, omp). Repeatable. Default: all",
     )
     parser.add_argument(
         "--all",

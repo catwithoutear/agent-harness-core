@@ -1,6 +1,7 @@
 ---
 name: show-me
 description: "Use when helping a user understand the current topic visually via the smallest fitting view: pseudocode, call tree, component tree, file tree, Mermaid, diff, or a focused HTML artifact."
+disable-model-invocation: true
 ---
 
 # Show Me
@@ -45,13 +46,10 @@ was actually used.
 
 ### Design And Plan Views
 
-When visualizing a design or plan and `design-doc-refiner` is available, read and
-apply its [`Reader-Facing Design And Plan`](../design-doc-refiner/references/output-contract.md#reader-facing-design-and-plan)
-guidance. If it is absent in a selective skill install, report that guidance gap
-and use this skill's existing view-selection rules.
-Keep the behavior overview visible and let the reader expand implementation
-detail when useful. Do not hide material risks or unresolved decisions in a
-collapsed section.
+When visualizing a design or plan, keep the behavior overview, affected
+boundaries, and validation summary visible, and let the reader expand
+implementation detail when useful. Do not hide material risks, option
+tradeoffs, or unresolved decisions in a collapsed section.
 
 - Treat the page as a view of the owning design or plan. When `.changes` owns
   it, identify the source artifact and its revision or generation point. Apply

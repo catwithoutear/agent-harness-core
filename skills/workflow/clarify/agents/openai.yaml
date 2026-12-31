@@ -1,0 +1,6 @@
+interface:
+  display_name: "Clarify"
+  short_description: "Rewrite ambiguous instructions without changing scope or authority"
+  default_prompt: "Use $clarify to rewrite an ambiguous instruction into a clear, execution-ready prompt."
+policy:
+  allow_implicit_invocation: false

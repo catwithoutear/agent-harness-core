@@ -31,17 +31,16 @@ history, vocabulary, architecture, prior decisions, or reusable commands.
 |---|---|
 | Durable project vocabulary | the repository-selected provider's vocabulary or index structure |
 | Source-verified subsystem knowledge | the repository-selected durable provider |
-| Task-local terminology | `.changes/<change>/terminology.md` |
-| Task-local decisions and tradeoffs | `.changes/<change>/decisions/` |
-| Unverified notes or open questions | active change workspace, not the durable provider |
+| Task-local decisions and tradeoffs | `.changes/<change>/decisions/DR-*.md` and `plan.md` |
+| Unverified notes or open questions | active `.changes/<change>/plan.md`, not the durable provider |
 
 Do not promote task-local ADRs into global memory unless the project explicitly
 adopts them as long-lived guidance.
 
 ## Examples
 
-- A term coined for one proposal belongs in `.changes/<change>/terminology.md`
-  until multiple tasks use it unchanged.
+- A term or design boundary scoped to one change belongs in `.changes/<change>/plan.md`
+  or `decisions/DR-*.md` until multiple tasks use it unchanged.
 - A verified subsystem entry point belongs in the selected durable provider
   only after source paths and validation commands prove it on the current branch.
 - A previous session note saying "tests passed" is routing context only; rerun or

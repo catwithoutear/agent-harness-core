@@ -3,6 +3,7 @@
 
 import json
 import sys
+sys.dont_write_bytecode = True
 import os
 import tempfile
 
@@ -194,9 +195,10 @@ def test_render_report():
 def test_json_output():
     """Verify JSON output from the CLI entry point is valid."""
     import subprocess
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     result = subprocess.run(
         [sys.executable, "scripts/skill-cleaner.py", "--months", "1", "--no-logs", "--json", "--max-log-mb", "5"],
-        capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__))
+        capture_output=True, text=True, env=env, cwd=os.path.join(os.path.dirname(__file__))
     )
     assert result.returncode == 0, f"CLI failed: {result.stderr[:500]}"
     data = json.loads(result.stdout)
@@ -213,7 +215,8 @@ def test_json_output():
 def test_agent_filter():
     """Test --agent filtering from CLI."""
     import subprocess
-    for agent in ("codex", "hermes", "opencode", "omp"):
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    for agent in ("codex", "pi", "omp"):
         r = subprocess.run(
             [
                 sys.executable,
@@ -229,16 +232,16 @@ def test_agent_filter():
             ],
             capture_output=True,
             text=True,
+            env=env,
             cwd=os.path.join(os.path.dirname(__file__)),
         )
         assert r.returncode == 0, f"{agent} failed: {r.stderr[:500]}"
         data = json.loads(r.stdout)
         agents = set(s["agent"] for s in data["skills"])
         assert agents <= {agent}, f"Expected only {agent}, got {agents}"
-        if agent in ("codex", "opencode", "omp"):
-            assert data["skills"], f"{agent} should discover at least shared/system skills in this environment"
+        assert data["skills"], f"{agent} should discover at least shared/system skills in this environment"
 
-    print("✓ agent filter: codex/hermes/opencode/omp")
+    print("✓ agent filter: codex/pi/omp")
 
 
 def test_extra_root():
@@ -251,6 +254,7 @@ def test_extra_root():
         with open(os.path.join(skill_dir, "SKILL.md"), "w", encoding="utf-8") as f:
             f.write("---\nname: demo-skill\ndescription: Demo skill\n---\n# Demo\n")
 
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
         r = subprocess.run(
             [
                 sys.executable,
@@ -262,6 +266,7 @@ def test_extra_root():
             ],
             capture_output=True,
             text=True,
+            env=env,
             cwd=os.path.join(os.path.dirname(__file__)),
         )
         assert r.returncode == 0, f"CLI failed: {r.stderr[:500]}"
@@ -274,9 +279,10 @@ def test_extra_root():
 def test_markdown_cli_output():
     """Test that CLI markdown output doesn't crash and has expected content."""
     import subprocess
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     r = subprocess.run(
         [sys.executable, "scripts/skill-cleaner.py", "--months", "1", "--no-logs"],
-        capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__)),
+        capture_output=True, text=True, env=env, cwd=os.path.join(os.path.dirname(__file__)),
         timeout=30,
     )
     assert r.returncode == 0, f"Failed: {r.stderr[:500]}"

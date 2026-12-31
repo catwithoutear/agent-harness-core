@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ask Harness"
+  short_description: "Choose the right harness skill, role, or manifest route"
+  default_prompt: "Use $ask-harness to find the right harness skill, role, or command route."
+policy:
+  allow_implicit_invocation: false

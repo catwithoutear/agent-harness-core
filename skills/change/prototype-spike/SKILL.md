@@ -16,45 +16,53 @@ explicitly route any kept work through the normal implementation workflow.
 
 ## Lifecycle Placement
 
-`prototype-spike` may alternate with `proposal.md` and `design.md`:
+`prototype-spike` resolves approach or feasibility risks before locking
+`.changes/<change>/plan.md` (and `decisions/DR-*.md`):
 
 ```text
-research / requirements
-  -> proposal draft
-  -> spike for unresolved direction or feasibility
-  -> proposal revision
-  -> design draft
-  -> spike for risky interface, parser, migration, performance, or integration assumption
-  -> design revision and freeze
-  -> change-planner task slicing
+scouting / question
+  -> candidate approach in plan.md (or chat draft)
+  -> spike for unresolved direction, parser, migration, or integration risk
+  -> update plan.md / decisions/DR-*.md with spike evidence
+  -> change-planner slice locking
 ```
 
 Default trigger points:
 
-- before proposal only when no candidate direction can be chosen from source
+- before drafting `plan.md` when no candidate direction can be chosen from source
   reading alone;
-- after proposal draft when the selected direction needs feasibility evidence;
-- during design drafting when a specific design assumption needs proof;
-- after design review only when the design must be reopened;
+- during `plan.md` / `DR-*` drafting when a specific assumption needs proof;
+- after review only when a `[PREMISE_BROKEN]` or failed design forces reopening;
 - not during normal implementation, unless the coordinator explicitly replans.
 
 ## Boundaries
 
 Do not use this skill when repository-native precedent or source reading already
-answers the question. Do not use it to bypass design, review, or task planning.
-Avoid editing production paths unless the user approves and the worktree is
-isolated.
+answers the question. Do not use it to bypass review or task planning. Avoid
+editing production paths unless the user approves and the worktree is isolated.
 
 Preferred locations:
 
-- `.changes/<change>/prototype/` for task-specific evidence worth keeping;
-- `/tmp/<change>-prototype/` for throwaway scripts, fixtures, generated files,
-  or logs.
+- `.changes/<change>/prototype/` (ephemeral scratch, clean before handoff) or
+  `$TMPDIR/<change>-prototype/` for throwaway scripts, fixtures, or logs.
+
+## Arena Multi-Worktree Competition (Optional)
+
+When two or more genuinely distinct architectures compete on an unsettled high-risk
+boundary:
+
+1. Freeze one shared contract, fixture suite, and acceptance predicate first.
+2. Run each candidate in its own isolated linked worktree (`code-worker` with
+   `Mode: prototype`, `Commit: checkpoint` if authorized) against the identical
+   contract.
+3. Run a **blinded synthesis** via `reviewer` (strip author/branch preference;
+   compare diffs, failure handling, complexity, and check results on the shared
+   contract) and record the winner in `decisions/DR-*.md` before discarding or
+   re-implementing cleanly via `change-planner`.
 
 ## Spike Brief
 
-Write a brief in `research.md`, `proposal.md`, or `design.md` before running the
-experiment:
+Write a brief in `plan.md` (or the active draft) before running the experiment:
 
 ```text
 Spike:
@@ -73,7 +81,7 @@ Spike:
 3. Use real repository types, payloads, protocols, or representative fixtures
    where possible.
 4. Keep generated output and logs out of production directories.
-5. Record the result and update the owning proposal/design decision.
+5. Record the result in `plan.md` or `decisions/DR-*.md`.
 6. Before production use, pass the chosen behavior to `change-planner` and
    implement in repository-native style.
 
@@ -92,7 +100,7 @@ Spike result:
 - Answer: path A preserves fields; path B drops them.
 - Evidence: fixture output diff.
 - Production decision: reimplement chosen path through normal task slice.
-- Follow-up plan change: design must route rewrite through path A or define field loss.
+- Follow-up plan change: `plan.md` must route rewrite through path A or define field loss.
 ```
 
 ## Common Mistakes
@@ -100,4 +108,4 @@ Spike result:
 - Letting exploratory code become production code without redesign and review.
 - Running a broad experiment without a single decision question.
 - Treating a mock-only success as proof of integration behavior.
-- Forgetting to revise proposal/design after the spike answers the question.
+- Forgetting to update `plan.md` or `decisions/DR-*.md` after the spike answers the question.
