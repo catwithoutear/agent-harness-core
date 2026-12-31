@@ -40,7 +40,7 @@ jobs:
         run: >-
           node bin/harness-project.js
           --target "$RUNNER_TEMP/harness-projection"
-          --clients codex,antigravity
+          --clients codex,antigravity,dsh,pi,omp
           --content rules,templates,skills,subagents
           --conflict overwrite
           --json
@@ -48,7 +48,7 @@ jobs:
         run: >-
           node bin/harness-project.js
           --target "$RUNNER_TEMP/harness-projection"
-          --clients codex,antigravity
+          --clients codex,antigravity,dsh,pi,omp
           --content rules,templates,skills,subagents
           --verify
           --json
@@ -64,4 +64,4 @@ jobs:
         run: >-
           node bin/harness-change-validate.js
           --all-active
-          --schema "$GITHUB_WORKSPACE/schemas/change-workspace.schema.json"
+          --schema "$PWD/schemas/change-workspace.schema.json"

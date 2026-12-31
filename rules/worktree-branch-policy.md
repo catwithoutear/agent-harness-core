@@ -97,31 +97,32 @@ Run these before requesting merge:
 ```bash
 npm test
 node bin/harness.js manifest --json
+node bin/harness.js worktrees --json
 PROJECTION_TARGET="$(mktemp -d)"
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity \
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity,dsh,pi,omp \
   --content rules,templates,skills,subagents --conflict overwrite --json
-node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity \
+node bin/harness-project.js --target "$PROJECTION_TARGET" --clients codex,antigravity,dsh,pi,omp \
   --content rules,templates,skills,subagents --verify --json
 rm -rf "$PROJECTION_TARGET"
-STATE_ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/.."
-node bin/harness-change-validate.js --state-root "$STATE_ROOT" --change <change-id> \
-  --schema "$PWD/schemas/change-workspace.schema.json"
+node bin/harness-change-validate.js --all-active --schema "$PWD/schemas/change-workspace.schema.json"
 git diff --check
 ```
 
 A clean checkout has no projection to verify, so the projection check
-materializes a target first. A linked worktree has no unambiguous state root, so
-local validation names the canonical shared state root and the change being
-handed off. `--all-active` is a clean-checkout/CI check only: it scans every
-active workspace under the state root, which includes unrelated local workspaces
-whose evidence may already be red. The same verification jobs run in CI on every
-pull request (`.github/workflows/verify.yml`, jobs `test`, `manifest`,
-`projection`, and `change-schema`); the local sequence adds `git diff --check`
-and validates the handed-off change explicitly. A source change is not ready
-when the manifest check reports errors. The CI projection job proves generation
-is reproducible; local `--verify` against an installed projection still reports
+materializes a target first. In v4, `.changes/` resolution is
+worktree-local-first: `harness-change-validate --all-active` validates active
+workspaces in the current worktree (or clean CI checkout), and
+`--change <change-id>` checks the current worktree before falling back to the
+git common root (or accepts an explicit `--state-root`). Use
+`node bin/harness.js worktrees --json` to audit linked worktree merge status,
+dirty files, and `.changes/` state before cleanup or handoff. The same
+verification jobs run in CI on every pull request (`.github/workflows/verify.yml`,
+jobs `test`, `manifest`, `projection`, and `change-schema`); the local sequence
+adds `worktrees` and `git diff --check`. A source change is not ready when the
+manifest check reports errors. The CI projection job proves generation is
+reproducible; local `--verify` against an installed projection still reports
 drift. Refresh a projection with the documented install command instead of
-hand-editing `.rules/`, `.agents/`, or `.codex/`.
+hand-editing `.rules/`, `.agents/`, `.codex/`, `.omp/`, or `.pi/`.
 
 The `.changes` workspace is ignored by the machine-global gitignore. CI
 validation covers tracked workspaces only; force-add (`git add -f`) only the

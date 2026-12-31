@@ -1,0 +1,6 @@
+interface:
+  display_name: "Harness Deploy"
+  short_description: "Install, update, or verify Harness projections cleanly"
+  default_prompt: "Use $harness-deploy to install, update, or verify Harness client projections."
+policy:
+  allow_implicit_invocation: false

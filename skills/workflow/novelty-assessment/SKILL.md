@@ -1,6 +1,7 @@
 ---
 name: novelty-assessment
 description: Use when judging whether a research idea or paper carries a defensible contribution against prior work: novelty challenges, reviewer claims of overlap, related-work framing, and defending or abandoning an innovation claim.
+disable-model-invocation: true
 ---
 
 # Novelty Assessment

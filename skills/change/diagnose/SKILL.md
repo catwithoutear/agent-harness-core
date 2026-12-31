@@ -41,8 +41,8 @@ Do not use it for:
 
 1. State the symptom in observable terms: input, environment, actual result,
    expected result, and source of the report.
-2. Locate or create the active change through `change-workspace-operator` when
-   the diagnosis is non-trivial.
+2. Locate the active change with `harness-change-doc status` when a
+   `.changes/<change>/` workspace exists (create one only when authorized).
 3. Establish the smallest useful feedback loop:
    - existing test case,
    - focused command or API call,
@@ -59,18 +59,25 @@ Do not use it for:
    do not treat unverified runtime assumptions as confirmed diagnosis.
 4. Trace the runtime or artifact path in source: entry, coordinator, model,
    persistence, executor, state transition, or output boundary as relevant.
-5. Compare with at least one local precedent before adapting behavior.
-6. Form one active hypothesis at a time. For each hypothesis, record expected
+   For opaque paths or multi-stage pipelines, isolate with **binary-search
+   instrumentation** (split the pipeline in half via read-only `$TMPDIR` probes
+   or reversible logging to narrow the faulty boundary in `O(log N)` steps).
+5. **2-Strike `Attack the Premise`**: if two diagnostic hypotheses or candidate
+   fixes sharing an implicit premise fail the same check, stop patching and
+   independently verify or falsify that shared premise before a third attempt.
+6. Compare with at least one local precedent before adapting behavior.
+7. Form one active hypothesis at a time. For each hypothesis, record expected
    evidence, the check performed, observed result, and decision.
-7. Stop when root cause has a believable failure path and a minimal change
+8. Stop when root cause has a believable failure path and a minimal change
    surface, then hand off to `change-planner`. If the path remains unconfirmed,
    hand off only the investigation evidence and next diagnostic observation, not
    an implementation-ready task.
 
-## Research Artifact
+## Recording Diagnosis
 
-Record diagnosis in `.changes/<change>/research.md` or the repository's
-equivalent artifact:
+Record confirmed diagnosis in `.changes/<change>/plan.md` (under `## Approach`
+or `## Validation`, plus `decisions/DR-*.md` when a design premise changes) or
+the compact diagnosis summary when no `.changes` workspace is active:
 
 - symptom and report source,
 - reproduction status,

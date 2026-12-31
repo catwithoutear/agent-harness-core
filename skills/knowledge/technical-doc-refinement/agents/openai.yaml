@@ -1,0 +1,6 @@
+interface:
+  display_name: "Technical Doc Refinement"
+  short_description: "Refine technical prose for clarity, precision, and tone"
+  default_prompt: "Use $technical-doc-refinement to polish technical prose, PR/MR descriptions, or specs."
+policy:
+  allow_implicit_invocation: false

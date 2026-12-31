@@ -92,7 +92,23 @@ export async function run(test) {
     }
   });
 
-  await test("canonical reviewer and code-worker roles retain focused contracts", () => {
+  await test("canonical explorer, reviewer, and code-worker roles retain focused contracts", () => {
+    const explorer = fs.readFileSync(path.join(packageRoot, "agents", "explorer.md"), "utf8");
+    for (const required of [
+      "## Dispatch Boundary",
+      "## Authority & Probes",
+      "Strictly read-only",
+      "invoke only read-only lookup/query tools",
+      "$TMPDIR",
+      "## Stop Conditions",
+      "COMPLETE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "## Exploration Report"
+    ]) {
+      assert(explorer.includes(required), `explorer.md missing ${required}`);
+    }
+
     const reviewer = fs.readFileSync(path.join(packageRoot, "agents", "reviewer.md"), "utf8");
     for (const required of [
       "## Dispatch Boundary",
@@ -113,7 +129,8 @@ export async function run(test) {
       "Checks & Probes",
       "Unverified Scope",
       "same-model review",
-      "READY_WITH_NOTES"
+      "READY_WITH_NOTES",
+      "load-bearing safety invariant"
     ]) {
       assert(reviewer.includes(required), `reviewer.md missing ${required}`);
     }
@@ -123,6 +140,9 @@ export async function run(test) {
     for (const required of [
       "## Dispatch Boundary",
       "## Authority",
+      "Mode: implement | prototype | bisect",
+      "Commit: checkpoint",
+      "git commit -- <authorized-paths>",
       "NEEDS_SCOPE",
       "NEEDS_USER_DECISION",
       "conflicts with an active `frozen` `DR-*`",
@@ -138,7 +158,7 @@ export async function run(test) {
     assert.doesNotMatch(codeWorker, /\b(?:READY_WITH_NOTES|NOT_READY)\b/);
   });
 
-  await test("Codex, Antigravity, and shared agent targets materialize cleanly in project and global scope", () => {
+  await test("Codex, Antigravity, DSH, Pi, and OMP agent targets materialize cleanly in project and global scope", () => {
     const ALLOWED_TOOLS = new Set([
       "read_file",
       "edit_file",
@@ -156,20 +176,22 @@ export async function run(test) {
           "--target", target,
           "--mode", "copy",
           "--conflict", "overwrite",
-          "--clients", "codex,antigravity",
+          "--clients", "codex,antigravity,dsh,pi,omp",
           "--content", "subagents",
           "--json"
         ])
       );
       assert.equal(projectRun.status, 0, projectRun.stdout + projectRun.stderr);
       const projectPayload = JSON.parse(projectRun.stdout);
-      // 2 agents x (codex + antigravity + shared) = 6 operations
-      assert.equal(projectPayload.summary.agents, 6);
+      // 3 agents x (codex + antigravity + pi + omp + shared) = 15 operations; dsh skips client-specific agent cleanly.
+      assert.equal(projectPayload.summary.agents, 15);
+      assert.equal(projectPayload.summary.unsupported, 0);
+      assert.equal(projectPayload.warnings.length, 0);
 
       const verifyProject = capture(() =>
         runHarnessProject([
           "--target", target,
-          "--clients", "codex,antigravity",
+          "--clients", "codex,antigravity,dsh,pi,omp",
           "--content", "subagents",
           "--verify",
           "--json"
@@ -222,6 +244,31 @@ export async function run(test) {
           assert.equal(tools.includes("write_file"), false, `${agent.runtimeName} must stay read-only`);
           assert.match(fm, /^commandExecutionPolicy: sandbox$/m);
         }
+
+        // Pi 1.12.0 MD
+        const piPath = path.join(target, ".pi", "agents", `${agent.runtimeName}.md`);
+        const piText = fs.readFileSync(piPath, "utf8");
+        const piFm = piText.match(/^---\n([\s\S]*?)\n---\n/)?.[1];
+        assert(piFm, `${agent.runtimeName} missing Pi frontmatter`);
+        assert.match(piFm, new RegExp(`^name: ${escapeRegExp(agent.runtimeName)}$`, "m"));
+        assert.doesNotMatch(piFm, /^prompt_mode:/m);
+        if (agent.writable) {
+          assert.match(piFm, /^tools: read, bash, edit, write, grep, find, ls$/m);
+        } else {
+          assert.match(piFm, /^tools: read, grep, find, ls, bash$/m);
+        }
+
+        // OMP 19.9.1 MD
+        const ompPath = path.join(target, ".omp", "agents", `${agent.runtimeName}.md`);
+        const ompText = fs.readFileSync(ompPath, "utf8");
+        const ompFm = ompText.match(/^---\n([\s\S]*?)\n---\n/)?.[1];
+        assert(ompFm, `${agent.runtimeName} missing OMP frontmatter`);
+        assert.match(ompFm, new RegExp(`^name: ${escapeRegExp(agent.runtimeName)}$`, "m"));
+        if (agent.writable) {
+          assert.doesNotMatch(ompFm, /^tools:/m, "writable OMP agent must omit tools");
+        } else {
+          assert.match(ompFm, /^tools: \[read, grep, glob, find, bash, lsp, ast_grep\]$/m);
+        }
       }
 
       // Global scope dry-run + apply + verify with target external to HOME
@@ -238,7 +285,7 @@ export async function run(test) {
             "--scope", "global",
             "--mode", "copy",
             "--conflict", "overwrite",
-            "--clients", "codex,antigravity",
+            "--clients", "codex,antigravity,dsh,pi,omp",
             "--content", "skills,subagents",
             "--json"
           ])
@@ -248,7 +295,7 @@ export async function run(test) {
           runHarnessProject([
             "--target", stateTarget,
             "--scope", "global",
-            "--clients", "codex,antigravity",
+            "--clients", "codex,antigravity,dsh,pi,omp",
             "--content", "skills,subagents",
             "--verify",
             "--json"
@@ -258,16 +305,178 @@ export async function run(test) {
 
         assert.equal(fs.existsSync(path.join(globalHome, ".gemini", "config", "skills")), false);
         assert.equal(fs.existsSync(path.join(globalHome, ".agents", "skills", "harness-review", "SKILL.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".agents", "roles", "explorer.md")), true);
         assert.equal(fs.existsSync(path.join(globalHome, ".agents", "roles", "reviewer.md")), true);
         assert.equal(fs.existsSync(path.join(globalHome, ".agents", "roles", "code-worker.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".codex", "agents", "explorer.toml")), true);
         assert.equal(fs.existsSync(path.join(globalHome, ".codex", "agents", "reviewer.toml")), true);
         assert.equal(fs.existsSync(path.join(globalHome, ".agents", "antigravity", "agents", "reviewer.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".pi", "agent", "agents", "explorer.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".pi", "agent", "agents", "reviewer.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".omp", "agent", "agents", "explorer.md")), true);
+        assert.equal(fs.existsSync(path.join(globalHome, ".omp", "agent", "agents", "reviewer.md")), true);
       } finally {
         if (previousHome === undefined) {
           delete process.env.HOME;
         } else {
           process.env.HOME = previousHome;
         }
+      }
+    });
+  });
+
+  await test("P2: dsh solo subagents projection writes shared roles with zero unsupported records", () => {
+    withTempTarget((target) => {
+      const res = capture(() =>
+        runHarnessProject([
+          "--target", target,
+          "--conflict", "overwrite",
+          "--clients", "dsh",
+          "--content", "subagents",
+          "--json"
+        ])
+      );
+      assert.equal(res.status, 0, res.stdout + res.stderr);
+      const payload = JSON.parse(res.stdout);
+      assert.equal(payload.summary.agents, 3);
+      assert.equal(payload.summary.unsupported, 0);
+      assert.equal(payload.warnings.length, 0);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "roles", "explorer.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "roles", "reviewer.md")), true);
+      assert.equal(fs.existsSync(path.join(target, ".agents", "roles", "code-worker.md")), true);
+      assert.equal(capture(() =>
+        runHarnessProject([
+          "--target", target,
+          "--clients", "dsh",
+          "--content", "subagents",
+          "--verify",
+          "--json"
+        ])
+      ).status, 0);
+    });
+  });
+
+  await test("P2: Pi role preserves model/thinking/prompt_mode and rejects invalid config/symlinks in dry-run, apply, verify", () => {
+    withTempTarget((target) => {
+      const args = ["--target", target, "--clients", "pi", "--content", "subagents", "--conflict", "overwrite", "--json"];
+      assert.equal(capture(() => runHarnessProject(args)).status, 0);
+      const role = path.join(target, ".pi/agents/code-worker.md");
+      const canonical = fs.readFileSync(role, "utf8");
+      const overrides = "model: anthropic/claude-opus-5-6:xhigh\nthinking: high\nprompt_mode: append\n";
+      const edited = canonical.replace("\n---\n", `\n${overrides}---\n`).replace("## Dispatch Boundary", "## Old body");
+      fs.writeFileSync(role, edited, "utf8");
+
+      assert.equal(capture(() => runHarnessProject([...args, "--dry-run"])).status, 0);
+      assert.equal(capture(() => runHarnessProject(args)).status, 0);
+      assert.equal(fs.readFileSync(role, "utf8"), canonical.replace("\n---\n", `\n${overrides}---\n`));
+      assert.equal(capture(() => runHarnessProject([...args, "--verify"])).status, 0);
+
+      // Unknown key, duplicate key, and malformed frontmatter fail closed before writes.
+      const statePath = path.join(target, ".harness/projection-state.json");
+      const savedState = fs.readFileSync(statePath, "utf8");
+      for (const badContent of [
+        canonical.replace("\n---\n", "\nsandbox: off\n---\n"),
+        canonical.replace("\n---\n", "\nmodel: a\nmodel: b\n---\n"),
+        "not frontmatter\n"
+      ]) {
+        fs.writeFileSync(role, badContent, "utf8");
+        for (const extra of [[], ["--dry-run"], ["--verify"]]) {
+          const r = capture(() => runHarnessProject([...args, ...extra]));
+          assert.equal(r.status, 1);
+          assert.equal(fs.readFileSync(role, "utf8"), badContent);
+          assert.equal(fs.readFileSync(statePath, "utf8"), savedState);
+        }
+      }
+
+      // Symlink fails closed across dry-run, apply, verify.
+      fs.unlinkSync(role);
+      const linkTarget = path.join(target, "external-pi.md");
+      fs.writeFileSync(linkTarget, "external\n", "utf8");
+      fs.symlinkSync(linkTarget, role);
+      for (const extra of [[], ["--dry-run"], ["--verify"]]) {
+        const r = capture(() => runHarnessProject([...args, ...extra]));
+        assert.equal(r.status, 1);
+        assert.match(r.stdout, /refusing to replace a linked Pi role/);
+        assert.equal(fs.lstatSync(role).isSymbolicLink(), true);
+        assert.equal(fs.readFileSync(linkTarget, "utf8"), "external\n");
+        assert.equal(fs.readFileSync(statePath, "utf8"), savedState);
+      }
+    });
+  });
+
+  await test("P2: OMP role preserves multiline model and 19.9.1 overrides and rejects invalid config/tools drift", () => {
+    withTempTarget((target) => {
+      const args = ["--target", target, "--clients", "omp", "--content", "subagents", "--conflict", "overwrite", "--json"];
+      assert.equal(capture(() => runHarnessProject(args)).status, 0);
+
+      const reviewerRole = path.join(target, ".omp/agents/reviewer.md");
+      const reviewerCanonical = fs.readFileSync(reviewerRole, "utf8");
+      const overrides = [
+        "model:",
+        '  - "@slow"',
+        "thinkingLevel: persistent",
+        "advisor: true",
+        "prewalk: false",
+        "spawns: none",
+        "mcp:",
+        "  - github",
+        "autoloadSkills: true",
+        "skills:",
+        "  - verification-first",
+        "memory: readonly",
+        "blocking: false",
+        "readSummarize: true"
+      ].join("\n") + "\n";
+      fs.writeFileSync(
+        reviewerRole,
+        reviewerCanonical.replace("\n---\n", `\n${overrides}---\n`).replace("## Dispatch Boundary", "## Old body"),
+        "utf8"
+      );
+
+      assert.equal(capture(() => runHarnessProject([...args, "--dry-run"])).status, 0);
+      assert.equal(capture(() => runHarnessProject(args)).status, 0);
+      assert.equal(fs.readFileSync(reviewerRole, "utf8"), reviewerCanonical.replace("\n---\n", `\n${overrides}---\n`));
+      assert.equal(capture(() => runHarnessProject([...args, "--verify"])).status, 0);
+
+      // Core-owned tools drift on writable code-worker fails verify.
+      const workerRole = path.join(target, ".omp/agents/code-worker.md");
+      const workerCanonical = fs.readFileSync(workerRole, "utf8");
+      fs.writeFileSync(workerRole, workerCanonical.replace("\n---\n", "\ntools: [read]\n---\n"), "utf8");
+      assert.equal(capture(() => runHarnessProject([...args, "--verify"])).status, 1);
+      // Re-applying restores omitted tools on code-worker.
+      assert.equal(capture(() => runHarnessProject(args)).status, 0);
+      assert.equal(fs.readFileSync(workerRole, "utf8"), workerCanonical);
+
+      // Unknown key, duplicate key, and malformed frontmatter fail closed without mutating disk or state.
+      const statePath = path.join(target, ".harness/projection-state.json");
+      const savedState = fs.readFileSync(statePath, "utf8");
+      for (const badContent of [
+        reviewerCanonical.replace("\n---\n", "\nsystemPrompt: override\n---\n"),
+        reviewerCanonical.replace("\n---\n", "\nmodel: a\nmodel: b\n---\n"),
+        reviewerCanonical.replace("\n---\n", "\nmodel:\n---\n"),
+        "not frontmatter\n"
+      ]) {
+        fs.writeFileSync(reviewerRole, badContent, "utf8");
+        for (const extra of [[], ["--dry-run"], ["--verify"]]) {
+          const r = capture(() => runHarnessProject([...args, ...extra]));
+          assert.equal(r.status, 1);
+          assert.equal(fs.readFileSync(reviewerRole, "utf8"), badContent);
+          assert.equal(fs.readFileSync(statePath, "utf8"), savedState);
+        }
+      }
+
+      // Symlink fails closed.
+      fs.unlinkSync(reviewerRole);
+      const linkTarget = path.join(target, "external-omp.md");
+      fs.writeFileSync(linkTarget, "external\n", "utf8");
+      fs.symlinkSync(linkTarget, reviewerRole);
+      for (const extra of [[], ["--dry-run"], ["--verify"]]) {
+        const r = capture(() => runHarnessProject([...args, ...extra]));
+        assert.equal(r.status, 1);
+        assert.match(r.stdout, /refusing to replace a linked OMP role/);
+        assert.equal(fs.lstatSync(reviewerRole).isSymbolicLink(), true);
+        assert.equal(fs.readFileSync(linkTarget, "utf8"), "external\n");
+        assert.equal(fs.readFileSync(statePath, "utf8"), savedState);
       }
     });
   });

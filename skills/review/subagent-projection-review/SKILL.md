@@ -36,23 +36,35 @@ authority, loses packet requirements, or stops matching the canonical role.
 
 ## Authority Review
 
-Classify the role before judging permissions:
+Classify the canonical capability envelope before judging permissions:
 
-- Implementer (`code-worker`): may edit scoped files when assigned a bounded slice.
-- Reviewer (`reviewer`): read-only; produces adversarial findings and 4-state verdicts.
+- `explorer` (`writable: false`): read-only discovery, log distillation, and
+  `$TMPDIR` probes with zero worktree mutations.
+- `code-worker` (`writable: true`): bounded edits under `Mode: implement | prototype | bisect`;
+  default `implement` does not commit, and `git commit -- <authorized-paths>`
+  is allowed only when `Commit: checkpoint` is explicit.
+- `reviewer` (`writable: false`): read-only adversarial code/design/re-review
+  plus `$TMPDIR` breakage probes, emitting 4-state verdicts.
 
-If a projection grants write authority to a reviewer, report it
+Verify all 5 client projections (`codex`, `antigravity`, `dsh` shared
+`.agents/roles/`, `pi`, `omp`), preserving client-native user overrides (`model`,
+`thinking`/`thinkingLevel`, etc.) without weakening write boundaries. Ensure
+5-field Mission Packet pointers are never replaced by role-copy prose.
+
+If a projection grants write authority to `explorer` or `reviewer`, report it
 as high severity unless the canonical role explicitly allows it.
 
 ## Example Finding
 
-High severity: canonical role says "read-only reviewer", but the Antigravity or
-Codex projection enables write tools or omits the read-only boundary. Required
-fix: remove write authority or change the canonical role first.
+High severity: canonical role says "read-only reviewer", but the Antigravity,
+Pi, OMP, or Codex projection enables write tools or omits the read-only boundary.
+Required fix: remove write authority or change the canonical role first.
 
-Non-finding: Antigravity uses YAML frontmatter, Codex uses TOML metadata, and
-`.agents/roles/` copies canonical Markdown while the same instruction body and
-authority contract remain intact.
+Non-finding: Antigravity, Pi, and OMP use YAML frontmatter (with client-native
+`tools` and preserved user overrides), Codex uses TOML metadata, DSH consumes
+`.agents/roles/` (`capabilities.subagents: false`), and `.agents/roles/` copies
+canonical Markdown while the same instruction body and authority contract stay
+intact.
 
 ## Output
 

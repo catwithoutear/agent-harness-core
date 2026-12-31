@@ -4,14 +4,15 @@
 .changes/templates/
 .harness/
 .memory/
+.omp/
+.pi/
 .rules/
 
 # Source files that common developer-global ignore rules may otherwise hide.
 !AGENTS.md
-!commands/
-!commands/harness/
-!commands/harness/plan.md
+!.changes/archive/
+!.changes/archive/**
 
-# Python bytecode from the mirrored helpers.
+# Python bytecode.
 __pycache__/
 *.pyc

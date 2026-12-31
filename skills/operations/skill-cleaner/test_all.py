@@ -1,14 +1,33 @@
 #!/usr/bin/env python3
 """End-to-end tests for the multi-agent skill cleaner."""
 
+from contextlib import contextmanager
 import json
 import sys
+sys.dont_write_bytecode = True
 import os
 import tempfile
 
 _scripts = os.path.join(os.path.dirname(__file__), "scripts")
 sys.path.insert(0, os.path.dirname(_scripts))
 sys.path.insert(0, _scripts)
+
+
+@contextmanager
+def _seeded_home():
+    with tempfile.TemporaryDirectory() as tmp_home:
+        for rel_root, skill_name in (
+            (".codex/skills", "codex-seed-skill"),
+            (".pi/agent/skills", "pi-seed-skill"),
+            (".omp/agent/skills", "omp-seed-skill"),
+        ):
+            skill_dir = os.path.join(tmp_home, rel_root, skill_name)
+            os.makedirs(skill_dir, exist_ok=True)
+            with open(os.path.join(skill_dir, "SKILL.md"), "w", encoding="utf-8") as f:
+                f.write(
+                    f"---\nname: {skill_name}\ndescription: Seeded {skill_name}\n---\n# {skill_name}\n"
+                )
+        yield tmp_home
 
 from adapters.base import (
     parse_frontmatter,
@@ -113,7 +132,18 @@ def test_realpath_deduped_roots():
 def test_discover_skills():
     adapters = get_all_adapters()
     skills, errors = discover_skills(adapters)
-    assert len(skills) > 0, "Should discover skills from the environment"
+    if not skills:
+        prev_home = os.environ.get("HOME")
+        with _seeded_home() as tmp_home:
+            os.environ["HOME"] = tmp_home
+            try:
+                skills, errors = discover_skills(get_all_adapters())
+            finally:
+                if prev_home is None:
+                    os.environ.pop("HOME", None)
+                else:
+                    os.environ["HOME"] = prev_home
+    assert len(skills) > 0, "Should discover skills from ambient or seeded environment"
 
     # Check each skill has required fields
     for s in skills[:10]:
@@ -194,14 +224,16 @@ def test_render_report():
 def test_json_output():
     """Verify JSON output from the CLI entry point is valid."""
     import subprocess
-    result = subprocess.run(
-        [sys.executable, "scripts/skill-cleaner.py", "--months", "1", "--no-logs", "--json", "--max-log-mb", "5"],
-        capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__))
-    )
+    with _seeded_home() as tmp_home:
+        env = {**os.environ, "HOME": tmp_home, "PYTHONDONTWRITEBYTECODE": "1"}
+        result = subprocess.run(
+            [sys.executable, "scripts/skill-cleaner.py", "--months", "1", "--no-logs", "--json", "--max-log-mb", "5"],
+            capture_output=True, text=True, env=env, cwd=os.path.join(os.path.dirname(__file__))
+        )
     assert result.returncode == 0, f"CLI failed: {result.stderr[:500]}"
     data = json.loads(result.stdout)
     assert "skills" in data
-    assert len(data["skills"]) > 0
+    assert len(data["skills"]) >= 3
     assert "usage" in data
     assert "budget" in data
     assert "duplicates_by_name" in data
@@ -213,32 +245,34 @@ def test_json_output():
 def test_agent_filter():
     """Test --agent filtering from CLI."""
     import subprocess
-    for agent in ("codex", "hermes", "opencode", "omp"):
-        r = subprocess.run(
-            [
-                sys.executable,
-                "scripts/skill-cleaner.py",
-                "--months",
-                "1",
-                "--no-logs",
-                "--json",
-                "--agent",
-                agent,
-                "--max-log-mb",
-                "5",
-            ],
-            capture_output=True,
-            text=True,
-            cwd=os.path.join(os.path.dirname(__file__)),
-        )
-        assert r.returncode == 0, f"{agent} failed: {r.stderr[:500]}"
-        data = json.loads(r.stdout)
-        agents = set(s["agent"] for s in data["skills"])
-        assert agents <= {agent}, f"Expected only {agent}, got {agents}"
-        if agent in ("codex", "opencode", "omp"):
-            assert data["skills"], f"{agent} should discover at least shared/system skills in this environment"
+    with _seeded_home() as tmp_home:
+        env = {**os.environ, "HOME": tmp_home, "PYTHONDONTWRITEBYTECODE": "1"}
+        for agent in ("codex", "pi", "omp"):
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/skill-cleaner.py",
+                    "--months",
+                    "1",
+                    "--no-logs",
+                    "--json",
+                    "--agent",
+                    agent,
+                    "--max-log-mb",
+                    "5",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                cwd=os.path.join(os.path.dirname(__file__)),
+            )
+            assert r.returncode == 0, f"{agent} failed: {r.stderr[:500]}"
+            data = json.loads(r.stdout)
+            agents = set(s["agent"] for s in data["skills"])
+            assert agents <= {agent}, f"Expected only {agent}, got {agents}"
+            assert data["skills"], f"{agent} should discover seeded skills in isolated HOME"
 
-    print("✓ agent filter: codex/hermes/opencode/omp")
+    print("✓ agent filter: codex/pi/omp")
 
 
 def test_extra_root():
@@ -251,6 +285,7 @@ def test_extra_root():
         with open(os.path.join(skill_dir, "SKILL.md"), "w", encoding="utf-8") as f:
             f.write("---\nname: demo-skill\ndescription: Demo skill\n---\n# Demo\n")
 
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
         r = subprocess.run(
             [
                 sys.executable,
@@ -262,6 +297,7 @@ def test_extra_root():
             ],
             capture_output=True,
             text=True,
+            env=env,
             cwd=os.path.join(os.path.dirname(__file__)),
         )
         assert r.returncode == 0, f"CLI failed: {r.stderr[:500]}"
@@ -274,9 +310,10 @@ def test_extra_root():
 def test_markdown_cli_output():
     """Test that CLI markdown output doesn't crash and has expected content."""
     import subprocess
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     r = subprocess.run(
         [sys.executable, "scripts/skill-cleaner.py", "--months", "1", "--no-logs"],
-        capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__)),
+        capture_output=True, text=True, env=env, cwd=os.path.join(os.path.dirname(__file__)),
         timeout=30,
     )
     assert r.returncode == 0, f"Failed: {r.stderr[:500]}"

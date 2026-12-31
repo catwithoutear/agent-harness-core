@@ -19,8 +19,8 @@ procedure or reference for future agents, not a narrative about one session.
 - Heavy references, scripts, and assets are separate resources and are loaded
   only when needed.
 - Failure boundaries, common mistakes, and forbidden shortcuts are explicit.
-- The manifest route matches the skill's real audience, clients, source path,
-  runtime name, triggers, negative triggers, and requirements.
+- The manifest route matches the skill's real category, audience, clients,
+  source path, runtime name, and `enabledByDefault` opt-in setting.
 
 ## Structure And References
 
@@ -49,11 +49,17 @@ procedure or reference for future agents, not a narrative about one session.
 ## Checklist
 
 - Folder name and frontmatter `name` use hyphen-case.
-- Frontmatter contains only `name` and `description`.
+- Frontmatter contains `name`, `description`, and (when `audience: "user"`)
+  `disable-model-invocation: true`.
+- Every `audience: "user"` skill pairs `disable-model-invocation: true` in
+  `SKILL.md` with `agents/openai.yaml` (`policy:\n  allow_implicit_invocation: false`).
+- Every `audience: "model"` skill omits `disable-model-invocation: true` and
+  keeps its description compact enough for turn-1 budget.
 - Body gives necessary procedure, not project history or release notes.
 - References, scripts, and assets are included only when directly useful.
-- `harness.manifest.json` records category, audience, triggers, requirements,
-  runtime name, and clients.
+- `harness.manifest.json` records `id`, `category`, `audience`, `source`,
+  `runtimeName`, `description`, optional `enabledByDefault: false`, and
+  `clients` (never dead `triggers`, `negativeTriggers`, or `requires` fields).
 - Runtime projection remains flat even when source skills are categorized.
 - Skill-only distribution is not described as a full harness install.
 - Tests or review evidence cover the behavior the skill is meant to change.
@@ -63,15 +69,15 @@ procedure or reference for future agents, not a narrative about one session.
 Each packaged skill should have:
 
 - `id`: stable package id,
-- `category`: source grouping only,
-- `audience`: `user` or `model`,
+- `category`: source grouping (`entry`, `workflow`, `change`, `knowledge`,
+  `operations`, `review`, `meta`; external skills live in `@catwithoutear/agent-harness-skills`
+  and compose via `--skill-pack` / `--pack-skills`),
+- `audience`: `user` (with `disable-model-invocation: true` + `agents/openai.yaml`) or `model`,
 - `source`: categorized source directory,
 - `runtimeName`: flat client-visible name,
-- `description`: exactly the SKILL.md frontmatter description,
-- `triggers`: concrete phrases or situations,
-- `negativeTriggers`: common cases where the skill must not fire,
-- `requires`: files, commands, or state needed before use,
-- `clients`: supported projections.
+- `description`: exactly the `SKILL.md` frontmatter description,
+- `enabledByDefault`: `false` for `meta` opt-in skills (omitted for default skills),
+- `clients`: supported projections (`codex`, `antigravity`, `dsh`, `pi`, `omp`).
 
 Update the manifest and `SKILL.md` together. Tests should fail if their
 descriptions drift.

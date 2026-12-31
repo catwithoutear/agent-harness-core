@@ -27,7 +27,7 @@ export async function run(test) {
   await test("canonical role contracts live directly under agents/ and match manifest 1:1", () => {
     assert.deepEqual(
       manifest.assets.agents.map((agent) => agent.id).sort(),
-      ["code-worker", "reviewer"]
+      ["code-worker", "explorer", "reviewer"]
     );
     for (const agent of manifest.assets.agents) {
       assert.equal(agent.source, `agents/${agent.runtimeName}.md`);
@@ -182,10 +182,10 @@ export async function run(test) {
     assert.deepEqual(hits, [], `retired tokens found in active prompt assets:\n${hits.join("\n")}`);
 
     // Physical line-count ceilings on core workflow/review surfaces.
+    assert(lineCount("agents/explorer.md") <= 70, `agents/explorer.md exceeded 70 lines (${lineCount("agents/explorer.md")})`);
     assert(lineCount("agents/reviewer.md") <= 110, `agents/reviewer.md exceeded 110 lines (${lineCount("agents/reviewer.md")})`);
     assert(lineCount("agents/code-worker.md") <= 85, `agents/code-worker.md exceeded 85 lines (${lineCount("agents/code-worker.md")})`);
     assert(lineCount("skills/review/harness-review/SKILL.md") <= 55, `harness-review exceeded 55 lines (${lineCount("skills/review/harness-review/SKILL.md")})`);
-    // rules/loop-contract.md ceiling bumped 100 -> 106 for ### Active Decision Guardrails SSOT.
     assert(lineCount("rules/loop-contract.md") <= 106, `rules/loop-contract.md exceeded 106 lines (${lineCount("rules/loop-contract.md")})`);
   });
 }

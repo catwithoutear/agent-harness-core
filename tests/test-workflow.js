@@ -44,7 +44,7 @@ export async function run(test) {
     assert.notEqual(verify, -1, "projection job must verify the projection");
     assert.ok(materialize < verify, "materialize must run before verify");
     assert.match(text, /RUNNER_TEMP\/harness-projection/u);
-    assert.match(text, /--clients codex,antigravity/u);
+    assert.match(text, /--clients codex,antigravity,dsh,pi,omp/u);
     assert.match(text, /--content rules,templates,skills,subagents\b/u);
     assert.doesNotMatch(text, /--content[^\n]*\bhooks\b/u);
   });
@@ -53,9 +53,21 @@ export async function run(test) {
     const text = fs.readFileSync(workflowPath, "utf8");
     assert.match(
       text,
-      /--schema "\$GITHUB_WORKSPACE\/schemas\/change-workspace\.schema\.json"/u
+      /--schema "\$PWD\/schemas\/change-workspace\.schema\.json"/u
     );
     assert.match(text, /--all-active/u);
+  });
+
+  await test("harness worktrees CLI runs read-only against the current repo", () => {
+    const result = spawnSync(process.execPath, ["bin/harness.js", "worktrees", "--json"], {
+      cwd: packageRoot,
+      encoding: "utf8"
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const payload = JSON.parse(result.stdout);
+    assert.equal(payload.command, "harness worktrees");
+    assert.equal(payload.ok, true);
+    assert(payload.summary.total >= 1);
   });
 
   await test("dry-run is the default, calls no gh command, and plans method plus endpoint", () => {

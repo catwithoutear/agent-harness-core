@@ -47,7 +47,7 @@ Review:
 - edit permission for review-only or plan-only agents;
 - bash/network access for roles that should only inspect text;
 - ability to commit, publish, resolve comments, or mutate external systems;
-- sandbox and mode settings for Codex/Antigravity where present.
+- sandbox, tool, and mode settings for Codex, Antigravity, DSH, Pi, and OMP where present.
 
 Authority mismatch examples:
 
@@ -115,14 +115,20 @@ Check for:
 
 For this harness repo, check:
 
-- Codex uses TOML agent definitions with `name`, `description`, model/effort
-  overrides, and `developer_instructions`.
+- Canonical envelopes are the 3 static roles (`explorer`, `code-worker`,
+  `reviewer`) specialized at dispatch via the 5-field Mission Packet.
+- Codex uses TOML agent definitions with `name`, `description`, preserved
+  user `model`/`model_reasoning_effort` overrides, and `developer_instructions`.
 - Antigravity uses Markdown frontmatter with `name`, `description`, `subagent`,
   `mainAgent`, `model`, `commandExecutionPolicy`, and `tools`.
-- Shared role files (`.agents/roles/*.md`) preserve the canonical Markdown
-  frontmatter and body verbatim.
-- Shared prompt bodies should be semantically aligned, while client metadata
-  remains client-native.
+- Pi uses Markdown frontmatter with `name`, `description`, explicit `tools`
+  (including `grep, find, ls`), and preserved user `model`/`thinking`/`prompt_mode`.
+- OMP uses Markdown frontmatter with `name`, `description`, read-only `tools`
+  (or omitted `tools` when `writable: true`), and preserved user YAML override blocks.
+- Shared role files (`.agents/roles/*.md`) preserve canonical Markdown
+  frontmatter and body verbatim (used by DSH when `capabilities.subagents: false`).
+- Shared prompt bodies stay semantically aligned while client metadata stays
+  client-native.
 
 ## D8: Practical Dispatch Usability (15 points)
 
@@ -159,7 +165,7 @@ Mentally simulate:
 
 - **Total Score**: X/120 (X%)
 - **Grade**: [A/B/C/D/F]
-- **Client Format**: [Codex/Antigravity/Shared Markdown/Other]
+- **Client Format**: [Codex / Antigravity / DSH Shared Markdown / Pi / OMP / Other]
 - **Role Type**: [review/planning/research/implementation/orchestration/etc.]
 - **Readiness**: [Production-ready / Needs targeted revision / Needs redesign]
 - **Verdict**: [one sentence]

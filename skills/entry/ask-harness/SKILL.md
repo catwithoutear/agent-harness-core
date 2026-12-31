@@ -1,6 +1,7 @@
 ---
 name: ask-harness
 description: Use when choosing a harness skill, agent role, client projection, core-vs-overlay path, or manifest route for agent workflow work.
+disable-model-invocation: true
 ---
 
 # Ask Harness
@@ -16,8 +17,8 @@ migration, implementation, or review work starts.
   project-local deployment.
 - Available core skills, overlay skills, agents, and clients.
 - Active `.changes` workspace when the request is change-bound.
-- Negative triggers in the manifest, especially domain implementation requests
-  that do not need harness routing.
+- Domain boundaries and client capabilities in the manifest, especially domain
+  implementation requests that do not need harness routing.
 
 ## Evidence Resolution
 
@@ -70,7 +71,7 @@ that lower-level skill explicitly in the recommendation.
 
 | User asks | Recommended route |
 |---|---|
-| "Which command validates this change workspace?" | `harness-change-validate` first; use `change-workspace-operator` only if the user needs guidance interpreting or fixing output. |
+| "Which command validates this change workspace?" | `harness-change-validate` first; use `change-planner` when planning or updating `.changes/<change>/plan.md` or `decisions/DR-*.md`. |
 | "Review this project-domain MR." | Use the overlay MR review skill and the overlay domain skill named by the manifest; do not route to a generic core review skill as a replacement. |
 | "Improve a core skill and its projections." | Use `skill-authoring-governance`, then `subagent-projection-review` if client-visible role or projection behavior changes. |
 | "Deploy or update Harness with no duplicate skills or roles." | Use `harness-deploy` for scope, existing discovery roots, backups and verification; it routes to the existing projector or project deployer. |
@@ -79,24 +80,26 @@ that lower-level skill explicitly in the recommendation.
 For integration-branch protection, use `commands.branchProtection`
 (`harness-branch-protection`): dry run is the default, `--apply` is an owner
 action that needs an authenticated `gh` with admin rights, and `--check` reports
-drift. Core registers two projection clients (`codex` and `antigravity`) and
-projects two canonical roles (`reviewer`, `code-worker`) into client-native
-paths plus the shared Markdown role layer (`.agents/roles/<role>.md`, global
-`~/.agents/roles/<role>.md`).
-For DSH, delegate through the host's native subagent facility: open the shared
-role file at `.agents/roles/<role>.md` (fallback `~/.agents/roles/<role>.md`)
-and pass it to the subagent or teammate call. Core ships no DSH host plugin and
-no `integrations.dsh` entry; do not embed personas in presets.
-Use `harness-deploy` for installation, backups and verification. Shared
-`.agents/skills/` and `.agents/roles/` are projected once through Codex when
-the installed native loader confirms those roots. Preserve native settings; do
-not invent generic projector client support or `.dsh/agents`.
+drift. Core registers five projection clients (`codex`, `antigravity`, `dsh`,
+`pi`, and `omp`) and projects three canonical capability envelopes (`explorer`,
+`code-worker`, `reviewer`) into client-native paths (when
+`capabilities.subagents` is `true`) plus the shared Markdown role layer
+(`.agents/roles/<role>.md`, global `~/.agents/roles/<role>.md`).
+For DSH (`capabilities.subagents: false`), delegate through the host's native
+subagent facility: open the shared role file at `.agents/roles/<role>.md`
+(fallback `~/.agents/roles/<role>.md`) and pass it to the subagent or teammate
+call. Core ships no DSH host plugin and no `integrations.dsh` entry; do not
+embed personas in presets.
+Use `harness-deploy` for installation, backups, `--skill-pack` composition,
+and verification. All five clients share `.agents/skills/` (global
+`~/.agents/skills/`). Preserve native settings and user model/thinking
+overrides; do not invent `.dsh/agents` or duplicate skill roots.
 
 For review and questioning routes: use `harness-review` (with `reviewer`) for
-code, diff, design, plan, or re-review passes; use `grill-with-human`,
-`grill-with-docs`, or `grill-with-diff` for interactive interrogation; use
-`architecture-scout`, `diagnose`, `prototype-spike`, and `verification-first`
-for focused evidence gathering.
+code, diff, design, plan, or re-review passes; use `grill` (`human`, `docs`,
+or `diff` mode) for interactive interrogation; use `architecture-scout`,
+`diagnose`, `prototype-spike`, and `verification-first` for focused evidence
+gathering.
 
 ## Output
 
@@ -134,7 +137,7 @@ them explicitly with `--skill-categories meta`, or read them on demand from
 - Recommending a skill only because its name matches one word in the request.
 - Treating the absence of a root manifest as evidence that a project-local
   harness deployment has no manifest.
-- Ignoring a manifest negative trigger.
+- Ignoring client capability boundaries or domain ownership.
 - Recommending overlay-specific skills for a core-only harness task.
 - Recommending a destructive or write command before a read-only status command.
 - Claiming a skill is installed without checking the manifest or filesystem.

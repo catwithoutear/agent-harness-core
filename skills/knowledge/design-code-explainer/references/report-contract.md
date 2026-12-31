@@ -96,7 +96,7 @@ Use this table for the core mapping:
 
 | Design anchor | Design intent | Code anchor | How code realizes it | Status | Evidence |
 |---|---|---|---|---|---|
-| `design.md:## Retry Policy` | Retry transient failures. | `path/to/retry-module.ext:88`, `RetryPolicy.nextDelay` | Maps retryable errors to bounded backoff and stops after the configured attempt limit. | Implemented | `path/to/retry-test.ext:41`; `git diff -- path/to/retry-module.ext` |
+| `plan.md:## Approach` | Retry transient failures. | `path/to/retry-module.ext:88`, `RetryPolicy.nextDelay` | Maps retryable errors to bounded backoff and stops after the configured attempt limit. | Implemented | `path/to/retry-test.ext:41`; `git diff -- path/to/retry-module.ext` |
 
 Rules:
 

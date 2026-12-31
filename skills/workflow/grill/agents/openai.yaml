@@ -1,0 +1,6 @@
+interface:
+  display_name: "Grill"
+  short_description: "Interactive plan, artifact, or hunk-by-hunk diff grill"
+  default_prompt: "Use $grill to stress-test a plan, planning artifact, or scoped diff interactively."
+policy:
+  allow_implicit_invocation: false

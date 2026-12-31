@@ -15,9 +15,10 @@ A good subagent has a narrow mission, clear dispatch triggers, explicit inputs, 
 
 ## Workflow
 
-1. Identify the target subagent file or files and the client format: Codex TOML,
-   Antigravity Markdown, shared Markdown (`.agents/roles/`), or another host
-   prompt format.
+1. Identify the target subagent envelope (`explorer`, `code-worker`, or
+   `reviewer`), its 5-field Mission Packet contract, and the client format:
+   Codex TOML, Antigravity Markdown, Pi Markdown, OMP Markdown, or shared
+   Markdown (`.agents/roles/`).
 2. Read the full subagent prompt and any sibling projections with the same role name.
 3. MANDATORY: read `references/rubric.md` before scoring.
 4. If multiple client projections exist, compare prompt bodies separately from client-specific metadata.
@@ -26,9 +27,11 @@ A good subagent has a narrow mission, clear dispatch triggers, explicit inputs, 
 
 ## What To Inspect
 
-- Role name, description, and dispatch trigger.
-- Mission scope and "do not use" boundaries.
-- Required inputs and stopping condition.
+- Role envelope (`explorer | code-worker | reviewer`), description, and dispatch boundary.
+- Mission scope, `Mode` (`implement | prototype | bisect` or `code | design | re-review`),
+  and "do not use" boundaries.
+- Required 5-field Mission Packet inputs (`Goal`, `Envelope & Mode`, `Scope & Pointers`,
+  `Frozen Constraints`, `On-Demand Procedure Pointers & Done Predicate`) and stopping condition.
 - Tool, permission, sandbox, and mode fit.
 - Evidence and repository-context rules.
 - Output contract and handoff usefulness.

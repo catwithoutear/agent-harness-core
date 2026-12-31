@@ -1,161 +1,74 @@
 ---
 name: change-planner
-description: Use when turning settled requirements, proposals, designs, specs, or implementation-design artifacts into concrete .changes tasks, task slices, validation steps, and reviewable implementation plans.
+description: Use when turning settled goals, technical notes, or draft plans into v4 .changes plan.md slices, decision records, ambiguity checks, and validation steps.
 ---
 
 # Change Planner
 
-Convert a settled design into executable, reviewable task slices inside the
-active `.changes` workspace. Use this skill after the direction is chosen and
-before coding starts or resumes. When solution design is required, its review
-must be ready. A settled local solution may use a short plan without separate
-design artifacts or a justification for their absence; planning modes describe
-actions, not review coverage.
+Convert a settled direction or rough technical input into a reviewable v4
+`.changes/<change-id>/plan.md` (with `decisions/DR-*.md` when open choices exist)
+before coding starts or resumes. A settled local change needs no `.changes`
+workspace; a compact response with goal, affected source, validation, and
+rollback suffices.
 
-Use `change-workspace-operator` for regulated file creation, lookup, reading,
-and validation. This skill decides what the tasks should be; it does not replace
-`harness-change-doc` or `harness-change-validate`.
+## Boundaries & Authority
 
-## Boundaries
+Use this skill for structuring `plan.md` (`## Goal`, `## Approach`, `## Slices`,
+`## Validation`), surfacing ambiguities, recording `DR-*` decisions, and
+replanning after review findings. Tool availability never authorizes creating a
+new `.changes/` workspace during `review-only`, `plan-only`, or read-only tasks.
+Pre-authorized `decisions/DR-*.md` updates in an active workspace follow
+`rules/loop-contract.md:Active Decision Guardrails`.
 
-Use this skill for:
+## Required Inputs & Ambiguity Handling
 
-- deriving `tasks.md` or `tasks/*.md` slices from `requirements.md`,
-  `proposal.md`, `design.md`, `specs/`, or `implementation-design/`;
-- checking whether detailed implementation design covers subsystem/module
-  topology, file/class mapping, runtime flow, error model, traceability, and
-  coding constraints;
-- refining a broad plan into implementation slices with validation gates, or
-  replanning after review findings.
+Resolve active `state_root` / `code_root`, current `plan.md` and `DR-*` state,
+and evidence from `architecture-scout`, `diagnose`, `prototype-spike`, or
+`verification-first`. Separate claims before slicing:
 
-Do not use it for creating change documents (use `change-workspace-operator`),
-unresolved discovery/design choices (clarify or design first), implementation
-after tasks are frozen, or generic task lists outside a `.changes` workspace.
+| Claim status | Handling |
+|---|---|
+| Confirmed | Anchor to source paths, symbols, or command output. |
+| Disputed / Unverifiable | Keep visible in an ambiguity table (`Question`, `Impact`, `Owner`); never invent APIs, files, or states. |
 
-## Required Inputs
+Return `NEEDS_USER_DECISION` if material behavior, ownership, or compatibility
+remains unresolved. Apply `rules/loop-contract.md:Solution Decision Record` for
+open choices and `rules/loop-contract.md:One Reviewable Outcome Per Change` to
+keep each change workspace scoped to one reviewable outcome.
 
-Start with a compact context packet:
+## v4 `.changes` Workspace Commands
 
-- active change id/path and resolved `state_root` and `code_root` (when
-  applicable), current phase, and freeze state;
-- controlling source artifacts, `## Change Relations` rows, and current
-  `execution-map.md` state when multi-worktree or slice assignment is active;
-- evidence from `architecture-scout`, `diagnose`, `prototype-spike`, or
-  `verification-first` when needed;
-- selected solution, non-goals, sequencing constraints, and validation target.
+`harness-change-doc` defaults to worktree-local `.changes` on `init` and falls
+back to `<common-root>/.changes` for reads when absent locally (override with
+`--state-root <path>` / `--repo-root <path>`):
 
-Resolve missing inputs from current context and source; return
-`NEEDS_USER_DECISION` if the selected behavior or contract remains ambiguous.
+| Need | Command |
+|---|---|
+| Read schema policy | `harness-change-doc policy --json` |
+| Resolve roots | `harness-change-doc resolve [--change <id>] --json` |
+| Create v4 workspace | `harness-change-doc init <change-id> [--description "..."] --json` |
+| Inspect status / read | `harness-change-doc status [<change-id>] --json` / `read <change-id> [--artifact <type>] [--status <status>] --json` |
+| Record / freeze DR | `harness-change-doc add-decision <change-id> --slug <slug> [--status draft\|frozen] [--supersedes DR-nnn]` |
+| Transition artifact status | `harness-change-doc set-status <change-id> --path <relpath> --status <status> [--supersedes DR-nnn]` |
+| Add review round | `harness-change-doc add-review <change-id> --slug <slug> [--round <n>] [--status draft\|ready]` |
+| Validate v4 workspace | `harness-change-validate (--change <id> \| --all-active) [--status] [--json]` |
 
-## Required Materials
-
-- For local work with a settled solution, identify the goal, affected behavior,
-  and validation in a short plan; the response can suffice. No separate
-  no-design/no-pack justification, context document, or task set is required.
-- When material behavior, ownership, compatibility, or dependency decisions
-  remain unresolved, gather evidence and settle them before dependent
-  implementation. Use design and task artifacts when they resolve those
-  decisions or support coordination; follow explicit project artifact and
-  approval requirements. Preserve existing frozen decisions and record material
-  changes at their owner.
-
-## Implementation-Design Trigger Rule
-
-Use an implementation-design topology pack when it resolves material
-cross-subsystem ownership, dependency order, lifecycle/failure behavior, or
-execution handoff questions, or when applicable project policy explicitly
-requires it. Settle upstream decisions before slicing dependent work. A local
-settled plan needs no pack or no-design/no-pack justification. When a pack is
-required, directory or file presence is not readiness evidence; return
-`NOT_READY` until populated and reviewed ready.
-
-## Planning Admission
-
-Use `design-to-tasks` only when the proposal and solution design are settled,
-the latest relevant solution-design review is ready, any required
-implementation-design pack is populated and reviewed ready, and no open choice
-would alter ownership, ordering, or validation. Record open solution choices
-per `rules/loop-contract.md:Solution Decision Record` before admission.
-
-If a downstream discovery changes the accepted solution, return to solution
-design instead of settling architecture or compatibility inside task slices.
-
-Use `plan-only` for compact work when the solution is clear and local and the
-plan identifies affected behavior, validation and a proportionate rollback path.
-It does not require a separate solution-design artifact or review.
-
-## Presenting The Plan
-
-Before sharing a plan with the user, read `design-doc-refiner`'s
-`references/output-contract.md`, section `Reader-Facing Design And Plan`, when
-that skill is available (locate through the manifest or installed skill
-directory). Preserve dependency-ordered task slices, validation, rollback, and
-the readiness gate.
+`plan.md` allows `draft | active | ready | done`; `decisions/DR-*.md` allows
+`draft | frozen | superseded`; `reviews/R<nn>-<slug>.md` allows `draft | ready`.
+No `README.md` indexes are maintained in v4.
 
 ## Planning Flow
 
-1. When a change workspace is applicable, read controlling artifacts via
-   `harness-change-doc` (`list`, `locate`, `read`) in precedence order:
-   `requirements.md`, `proposal.md`, `terminology.md`, `design.md`, `specs/`,
-   latest reviews, `implementation-design/`, `tasks/`, `execution-map.md`, and
-   `## Change Relations`. Treat evidence-skill notes as inputs, not tasks.
-2. Classify the planning mode: `design-to-tasks`, `plan-only`, `slice-refine`,
-   or `review-replan`.
-3. For `plan-only`, write one bounded lightweight plan with goal, affected
-   source, validation, and rollback where relevant; review it only when
-   risk warrants review. Do not create formal task slices or require a task-set review;
-   return control to the coordinator if implementation is authorized.
-4. For `design-to-tasks`, `slice-refine`, or `review-replan`, extract
-   dependency-ordered behavior slices mapping each coherent concern to
-   subsystem, module, concrete files/classes, steps, validation, and rollback.
-   Record `parallel`, `stacked`, or `standalone` topology in `execution-map.md`
-   when multi-worktree execution applies.
-5. Write task slices via `harness-change-doc add-task-slice` before editing.
-6. Review the complete task set for index coverage, acyclic dependencies,
-   ownership, validation coverage, `rules/loop-contract.md:One Reviewable
-   Outcome Per Change`, and declared relations (`spawned-from` when implementing
-   an objective work item).
-7. Run `harness-change-validate --state-root <state-root> --change <id>` (plus
-   `--worktrees` when `execution-map.md` participates) and resolve or accept
-   warnings before freeze.
-
-## Outcome Boundary
-
-Follow `rules/loop-contract.md:One Reviewable Outcome Per Change`. Split a
-second outcome into a separate change workspace and declare `depends-on` via
-`harness-change-doc relation` when ordering matters; leave git stack operations
-to `stacked-branch-workflow`.
-
-## Acceptance Evidence
-
-For delta specs this change adds or modifies, write the `acceptance: v1` block
-at design time (`templates/changes/specs/capability-template.md`). Detailed
-declaration checks and validator rules live in
-`references/slice-template-and-acceptance.md`.
-
-## Slice Rules
-
-- Slice by behavior and verification boundary, not directory ownership alone;
-  keep prerequisites and pure test/doc/rollout slices distinct when needed.
-- Every slice needs a validation target (or documented gap), source traceability,
-  owning subsystem and module (explicit single-subsystem note when applicable),
-  and evidence lineage.
-- Revisit dependent packs and tasks when an accepted solution changes; do not
-  patch around it.
-- Keep scheduling (`Worktree` as a local execution coordinate, `Last Evidence`
-  change-relative pointers) in `execution-map.md`, not task-slice front matter.
-- V1 supports shared-state execution only (never plan `branch-local-state`);
-  use `stacked-branch-workflow` for git stack operations.
-
-## Task Template
-
-Keep directory task indexes in `tasks/README.md` and slice files in
-`tasks/<slice-id>.md`. For the full field template and an example slice, load
-`references/slice-template-and-acceptance.md`.
-
-## Readiness Gate
-
-End with one gate decision (`READY`, `READY_WITH_NOTES`, `NOT_READY`, or
-`NEEDS_USER_DECISION`), a short reason, and the next action. Do not mark
-`READY` when tasks lack behavior/traceability/validation, lack required code
-topology, break the outcome boundary, or merely repeat design headings.
+1. **Read current state**: run `harness-change-doc status` / `read` when a
+   workspace exists; check active `frozen` `DR-*` records first.
+2. **Select mode**: `plan-only` (local settled change—no `.changes` workspace or
+   formal review required unless risk warrants it) or `plan-and-track` /
+   `slice-refine` / `review-replan` (write/update `plan.md` and `decisions/DR-*.md`).
+3. **Slice by behavior**: write dependency-ordered `- [ ] ` checkboxes under
+   `## Slices`, each naming the affected behavior, source files/modules,
+   validation target (or gap), and rollback margin. Keep `## Goal`, `## Approach`,
+   `## Slices`, and `## Validation` accurate and visible (never hide risks or
+   open decisions when presenting a plan).
+4. **Validate & gate**: run `harness-change-validate --change <id> --json` and
+   close with one gate verdict (`READY`, `READY_WITH_NOTES`, `NOT_READY`, or
+   `NEEDS_USER_DECISION`), reason, and next action.

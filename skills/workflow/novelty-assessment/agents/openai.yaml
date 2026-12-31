@@ -1,0 +1,6 @@
+interface:
+  display_name: "Novelty Assessment"
+  short_description: "Evaluate whether a research idea has a defensible contribution"
+  default_prompt: "Use $novelty-assessment to evaluate novelty claims against prior work."
+policy:
+  allow_implicit_invocation: false

@@ -12,11 +12,11 @@ export async function run(test) {
     assert.deepEqual(result.errors, []);
     assert.equal(result.ok, true);
     assert.deepEqual(result.summary, {
-      clients: 2,
+      clients: 5,
       rules: 2,
-      skills: 52,
-      agents: 2,
-      templates: 12
+      skills: 23,
+      agents: 3,
+      templates: 2
     });
     const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8"));
     assert.equal(manifest.assets.commands, undefined);
@@ -52,7 +52,7 @@ export async function run(test) {
   await test("manifest validator rejects retired clients, asset classes, and agent fields", () => {
     const source = JSON.parse(fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8"));
 
-    for (const retiredClient of ["claude", "opencode", "zcode", "omp"]) {
+    for (const retiredClient of ["claude", "opencode", "zcode"]) {
       const result = validateManifest(
         { ...source, clients: { ...source.clients, [retiredClient]: source.clients.codex } },
         { packageRoot }
@@ -60,6 +60,26 @@ export async function run(test) {
       assert.equal(result.ok, false, `${retiredClient} must be rejected`);
       assert(result.errors.some((error) => error.includes(`unsupported client: ${retiredClient}`)));
     }
+
+    const subagentCapWithoutAgents = validateManifest(
+      {
+        ...source,
+        clients: {
+          ...source.clients,
+          dsh: {
+            ...source.clients.dsh,
+            capabilities: { skills: true, subagents: true, config: true }
+          }
+        }
+      },
+      { packageRoot }
+    );
+    assert.equal(subagentCapWithoutAgents.ok, false);
+    assert(
+      subagentCapWithoutAgents.errors.some((error) =>
+        error.includes("targets.project.agents must be a non-empty array when capabilities.subagents is true")
+      )
+    );
 
     for (const retiredKey of ["commands", "hooks", "tools"]) {
       const result = validateManifest(
@@ -115,13 +135,28 @@ export async function run(test) {
     );
     assert.equal(badShared.ok, false);
     assert(badShared.errors.some((error) => error.includes("sharedTargets.agents.strategy must be materialize-copy")));
+
+    const withThirdParty = validateManifest(
+      {
+        ...source,
+        assets: {
+          ...source.assets,
+          skills: source.assets.skills.map((skill, index) =>
+            index === 0 ? { ...skill, category: "third-party" } : skill
+          )
+        }
+      },
+      { packageRoot }
+    );
+    assert.equal(withThirdParty.ok, false);
+    assert(withThirdParty.errors.some((error) => error.includes("unsupported category: third-party")));
   });
 
   await test("manifest and package versions agree", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8"));
     const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"));
     assert.equal(manifest.version, pkg.version, "harness.manifest.json version must match package.json");
-    assert.equal(manifest.version, "3.0.0");
+    assert.equal(manifest.version, "4.0.0");
   });
 
   await test("the DSH host plugin integration is removed", () => {
@@ -133,11 +168,12 @@ export async function run(test) {
     assert.equal(fs.existsSync(path.join(packageRoot, "lib", "dsh")), false, "lib/dsh must be deleted");
   });
 
-  await test("Codex and Antigravity descriptors declare only active targets and capabilities", () => {
+  await test("all 5 client descriptors declare only active targets and capabilities", () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
     );
-    assert.deepEqual(Object.keys(manifest.clients).sort(), ["antigravity", "codex"]);
+    const expectedClients = ["antigravity", "codex", "dsh", "omp", "pi"];
+    assert.deepEqual(Object.keys(manifest.clients).sort(), expectedClients);
 
     const codex = manifest.clients.codex;
     assert.deepEqual(codex.targets.project.skills, [".agents/skills/<runtimeName>/"]);
@@ -162,9 +198,40 @@ export async function run(test) {
       agy.targets.global.skills.every((target) => !target.includes(".gemini/config/skills"))
     );
 
+    const dsh = manifest.clients.dsh;
+    assert.deepEqual(dsh.targets.project.skills, [".agents/skills/<runtimeName>/"]);
+    assert.deepEqual(dsh.targets.global.skills, ["~/.agents/skills/<runtimeName>/"]);
+    assert.equal(dsh.targets.project.agents, undefined);
+    assert.equal(dsh.targets.global.agents, undefined);
+    assert.deepEqual(dsh.targets.project.config, [".agents/"]);
+    assert.deepEqual(dsh.targets.global.config, ["~/.agents/"]);
+    assert.deepEqual(dsh.capabilities, { skills: true, subagents: false, config: true });
+
+    const pi = manifest.clients.pi;
+    assert.deepEqual(pi.targets.project.skills, [".agents/skills/<runtimeName>/"]);
+    assert.deepEqual(pi.targets.global.skills, ["~/.agents/skills/<runtimeName>/"]);
+    assert.deepEqual(pi.targets.project.agents, [".pi/agents/<runtimeName>.md"]);
+    assert.deepEqual(pi.targets.global.agents, ["~/.pi/agent/agents/<runtimeName>.md"]);
+    assert.deepEqual(pi.targets.project.config, [".pi/"]);
+    assert.deepEqual(pi.targets.global.config, ["~/.pi/agent/"]);
+    assert.deepEqual(pi.capabilities, { skills: true, subagents: true, config: true });
+
+    const omp = manifest.clients.omp;
+    assert.deepEqual(omp.targets.project.skills, [".agents/skills/<runtimeName>/"]);
+    assert.deepEqual(omp.targets.global.skills, ["~/.agents/skills/<runtimeName>/"]);
+    assert.deepEqual(omp.targets.project.agents, [".omp/agents/<runtimeName>.md"]);
+    assert.deepEqual(omp.targets.global.agents, ["~/.omp/agent/agents/<runtimeName>.md"]);
+    assert.deepEqual(omp.targets.project.config, [".omp/"]);
+    assert.deepEqual(omp.targets.global.config, ["~/.omp/agent/"]);
+    assert.deepEqual(omp.capabilities, { skills: true, subagents: true, config: true });
+
     for (const kind of ["rules", "templates", "agents", "skills"]) {
       for (const asset of manifest.assets[kind]) {
-        assert.deepEqual(asset.clients, ["codex", "antigravity"], `${kind}/${asset.id} clients must be [codex, antigravity]`);
+        assert.deepEqual(
+          asset.clients,
+          ["codex", "antigravity", "dsh", "pi", "omp"],
+          `${kind}/${asset.id} clients must be [codex, antigravity, dsh, pi, omp]`
+        );
       }
     }
   });
@@ -188,7 +255,7 @@ export async function run(test) {
     }
   });
 
-  await test("show-me is a default knowledge skill that routes to archify", () => {
+  await test("show-me is a default knowledge skill that delegates to archify by name", () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
     );
@@ -201,49 +268,64 @@ export async function run(test) {
     assert.match(body, /`archify`/);
     assert.match(body, /`archify` is not available/i);
     assert.match(body, /re-state or approximate\s+Archify/);
-    const archify = manifest.assets.skills.find((skill) => skill.id === "archify");
-    assert(archify, "archify should exist for show-me routing");
-    assert.equal(archify.category, "third-party");
-    assert.equal(archify.enabledByDefault, false, "archify must stay opt-in");
+    assert.equal(
+      manifest.assets.skills.find((skill) => skill.id === "archify"),
+      undefined,
+      "archify lives in external skills pack, not Core manifest"
+    );
   });
 
-  await test("third-party skills are optional manifest assets", () => {
+  await test("core manifest excludes third-party skills and dead routing fields", () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
     );
     const thirdParty = manifest.assets.skills.filter((skill) => skill.category === "third-party");
-    assert.equal(thirdParty.length, 25);
-    for (const skill of thirdParty) {
-      assert.equal(skill.enabledByDefault, false, `${skill.id} should be opt-in`);
-      assert.match(skill.source, /^skills\/third-party\//);
+    assert.equal(thirdParty.length, 0);
+    for (const externalId of [
+      "archify",
+      "architecture-diagram",
+      "environment-profile-vault",
+      "glab",
+      "glab-mr-description",
+      "glab-mr-discuss",
+      "mermaid-diagrams",
+      "pve-vm-operations",
+      "redmine",
+      "repomix-explorer"
+    ]) {
+      assert.equal(
+        manifest.assets.skills.some((skill) => skill.id === externalId),
+        false,
+        `${externalId} must not be in Core manifest`
+      );
     }
-    assert(thirdParty.some((skill) => skill.id === "glab"));
-    assert(thirdParty.some((skill) => skill.id === "glab-mr-description"));
-    assert(thirdParty.some((skill) => skill.id === "redmine"));
-    assert(thirdParty.some((skill) => skill.id === "repomix-explorer"));
-    assert(thirdParty.some((skill) => skill.id === "mermaid-diagrams"));
-    assert(thirdParty.some((skill) => skill.id === "environment-profile-vault"));
-    assert(thirdParty.some((skill) => skill.id === "archify"));
-    assert(thirdParty.some((skill) => skill.id === "architecture-diagram"));
-    const pveVmOperations = thirdParty.find((skill) => skill.id === "pve-vm-operations");
-    assert(pveVmOperations);
-    assert(
-      pveVmOperations.requires.some((requirement) =>
-        requirement.includes("environment-profile-vault")
-      )
-    );
-    assert(!manifest.assets.skills.some((skill) => skill.id === "pretty-mermaid"));
+    for (const skill of manifest.assets.skills) {
+      for (const deadField of ["triggers", "negativeTriggers", "requires", "priority"]) {
+        assert.equal(skill[deadField], undefined, `${skill.id} must not declare ${deadField}`);
+      }
+    }
   });
 
-  await test("meta skills are opt-in manifest assets", () => {
+  await test("meta skills are opt-in and default skills converge to 9 model + 7 user", () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(packageRoot, "harness.manifest.json"), "utf8")
     );
+    const defaultSkills = manifest.assets.skills.filter((skill) => skill.enabledByDefault !== false);
+    assert.equal(defaultSkills.length, 16);
+    assert.equal(defaultSkills.filter((skill) => skill.audience === "model").length, 9);
+    assert.equal(defaultSkills.filter((skill) => skill.audience === "user").length, 7);
+
     const metaSkills = manifest.assets.skills.filter((skill) => skill.category === "meta");
     assert.equal(metaSkills.length, 7);
+    assert.equal(metaSkills.filter((skill) => skill.audience === "user").length, 1);
+    assert.equal(metaSkills.filter((skill) => skill.audience === "model").length, 6);
     for (const skill of metaSkills) {
       assert.equal(skill.enabledByDefault, false, `${skill.id} should be opt-in`);
     }
+    assert.deepEqual(
+      manifest.assets.agents.map((agent) => agent.id).sort(),
+      ["code-worker", "explorer", "reviewer"]
+    );
   });
 
   await test("command registry entries resolve to package binaries", () => {
@@ -268,8 +350,8 @@ export async function run(test) {
     const readme = fs.readFileSync(path.join(packageRoot, "README.md"), "utf8");
     const readmeCn = fs.readFileSync(path.join(packageRoot, "README_CN.md"), "utf8");
     const agents = fs.readFileSync(path.join(packageRoot, "AGENTS.md"), "utf8");
-    assert.equal(occurrences(readme, required), 9);
-    assert.equal(occurrences(readmeCn, required), 9);
+    assert.equal(occurrences(readme, required), 8);
+    assert.equal(occurrences(readmeCn, required), 8);
     assert.equal(occurrences(agents, required), 4);
   });
 }

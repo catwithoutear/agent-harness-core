@@ -1,0 +1,6 @@
+interface:
+  display_name: "Design Code Explainer"
+  short_description: "Trace implemented code back to design intent and reports"
+  default_prompt: "Use $design-code-explainer to trace implementation code back to design intent."
+policy:
+  allow_implicit_invocation: false

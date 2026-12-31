@@ -12,8 +12,8 @@ below before the solution-design review.
 
 - Optional front matter `supersedes: [DR-001]` records replaced decisions; use
   `add-decision --status frozen --supersedes DR-001` or `set-status --path
-  decisions/DR-<nnn>-<slug>.md --status frozen` so replaced records and
-  `decisions/README.md` update atomically.
+  decisions/DR-<nnn>-<slug>.md --status frozen` so replaced records update
+  atomically.
 - For a lightweight mid-implementation user pivot or rejected boundary, keep
   the four headings and record 1-2 concise lines under `## Context`,
   `## Decision`, and `## Consequences` (and mark `status: frozen` once
