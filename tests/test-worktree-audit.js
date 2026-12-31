@@ -14,6 +14,8 @@ function cleanGitEnv() {
   for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY"]) {
     delete env[key];
   }
+  env.GIT_CONFIG_GLOBAL = "/dev/null";
+  env.GIT_CONFIG_NOSYSTEM = "1";
   return env;
 }
 
@@ -40,8 +42,9 @@ function withTempRepo(fn) {
     git(realDir, ["init", "-b", "main"]);
     git(realDir, ["config", "user.name", "Harness Test"]);
     git(realDir, ["config", "user.email", "harness@example.test"]);
+    fs.writeFileSync(path.join(realDir, ".gitignore"), ".worktree/\n.changes/\n", "utf8");
     fs.writeFileSync(path.join(realDir, "README.md"), "root\n", "utf8");
-    git(realDir, ["add", "README.md"]);
+    git(realDir, ["add", ".gitignore", "README.md"]);
     git(realDir, ["commit", "-m", "initial"]);
     fn(realDir);
   } finally {
